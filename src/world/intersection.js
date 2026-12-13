@@ -73,41 +73,6 @@ function addCrosswalk(scene, materials, x, z, alongZ, stripeCount = 7) {
   buildGroup(yellowIndices, materials.roadMarkYellow);
 }
 
-function addTulipMedianLamp(scene, materials, x, yBase) {
-  const group = new THREE.Group();
-  group.position.set(x, yBase, 0);
-
-  const mast = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.08, 0.12, 4.4, 8),
-    materials.lampMetal
-  );
-  mast.position.y = 2.2;
-  mast.castShadow = true;
-  group.add(mast);
-
-  // Çift kollu lale/yay formu
-  for (const dir of [-1, 1]) {
-    const curve = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(0, 3.6, 0),
-      new THREE.Vector3(0, 4.7, dir * 0.9),
-      new THREE.Vector3(0, 5.15, dir * 1.85)
-    );
-    const arm = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 8, 0.045, 6, false),
-      materials.lampMetal
-    );
-    group.add(arm);
-
-    const head = new THREE.Mesh(
-      new THREE.BoxGeometry(0.28, 0.09, 0.5),
-      materials.starGlow
-    );
-    head.position.set(0, 5.15, dir * 1.9);
-    group.add(head);
-  }
-  scene.add(group);
-}
-
 function addBoxWithHole(
   scene,
   colliders,
@@ -503,16 +468,6 @@ export function buildIntersection(
       minZ: -0.45,
       maxZ: 0.45,
     });
-  }
-
-  // Açık rampa refüjlerinde lale formlu aydınlatma direkleri
-  for (const lx of [-70, -52, -34, 34, 52, 70]) {
-    addTulipMedianLamp(
-      scene,
-      materials,
-      lx,
-      getUnderpassGroundHeight(lx, 0, -5) + 0.2
-    );
   }
 
   // 6. Tünel Nervürlü Beton Tavan Kirişleri, LED'ler ve 2053 Alınlıkları

@@ -10,7 +10,8 @@ function buildSingleGlassTower(
   floors,
   materials,
   assets,
-  isMain
+  isMain,
+  animatedBeacons
 ) {
   const facets = 18;
   const dummy = new THREE.Object3D();
@@ -129,27 +130,52 @@ function buildSingleGlassTower(
     spire.position.set(cx + 0.4, h + 5.2, cz - 0.3);
     scene.add(spire);
 
-    // Kule tepesi kırmızı uçak uyarı ışığı (seçici Bloom ile gökyüzünde parlar)
+    // Çatı havalandırma (HVAC) üniteleri
+    for (const [hx, hz, hw, hh, hd] of [
+      [-3.4, -2.1, 2.2, 1.35, 1.6],
+      [3.1, 2.4, 2.0, 1.25, 1.5],
+      [-2.2, 3.3, 1.6, 1.0, 1.4],
+    ]) {
+      const hvac = new THREE.Mesh(
+        new THREE.BoxGeometry(hw, hh, hd),
+        assets.acUnitMat
+      );
+      hvac.position.set(cx + hx, h + 0.9 + hh / 2, cz + hz);
+      scene.add(hvac);
+    }
+
+    // İkinci kademeli iletişim anten direği
+    const telecomMast = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.04, 0.09, 6.2, 6),
+      assets.metalRailMat
+    );
+    telecomMast.position.set(cx - 2.6, h + 4.0, cz + 1.2);
+    scene.add(telecomMast);
+
+    // Kule tepesi yavaşça yanıp sönen kırmızı uçak uyarı ışığı (seçici Bloom ile parlar)
+    const beaconMat = new THREE.MeshStandardMaterial({
+      color: 0xff2a22,
+      emissive: 0xff1e16,
+      emissiveIntensity: 3.4,
+      roughness: 0.2,
+    });
     const aviationBeacon = new THREE.Mesh(
-      new THREE.SphereGeometry(0.32, 10, 8),
-      new THREE.MeshStandardMaterial({
-        color: 0xff2a22,
-        emissive: 0xff1e16,
-        emissiveIntensity: 3.4,
-        roughness: 0.2,
-      })
+      new THREE.SphereGeometry(0.34, 10, 8),
+      beaconMat
     );
     aviationBeacon.position.set(cx + 0.4, h + 7.55, cz - 0.3);
     scene.add(aviationBeacon);
+    animatedBeacons?.push({ mat: beaconMat, phase: 0 });
   }
 }
 
 export function buildCylindricalTower(scene, materials, colliders, assets) {
+  const animatedBeacons = [];
   const cx = 40;
   const cz = 34;
   const r = 10.5;
   const h = 35;
-  buildSingleGlassTower(scene, cx, cz, r, h, 10, materials, assets, true);
+  buildSingleGlassTower(scene, cx, cz, r, h, 10, materials, assets, true, animatedBeacons);
   pushCollider(colliders, cx, cz, 20, h, 20);
 
   const mx = 62;
@@ -240,14 +266,42 @@ export function buildCylindricalTower(scene, materials, colliders, assets) {
   mallParapet.position.set(mx, mh + 0.4, mz);
   scene.add(mallParapet);
 
+  // AVM çatı havalandırma üniteleri ve korkuluk çubuğu
+  for (const hx of [-5.5, 4.5]) {
+    const hvac = new THREE.Mesh(
+      new THREE.BoxGeometry(2.8, 1.3, 2.0),
+      assets.acUnitMat
+    );
+    hvac.position.set(mx + hx, mh + 0.85, mz + 1.5);
+    scene.add(hvac);
+  }
+  const mallRail = new THREE.Mesh(
+    new THREE.BoxGeometry(mw + 0.2, 0.08, md + 0.2),
+    assets.metalRailMat
+  );
+  mallRail.position.set(mx, mh + 1.05, mz);
+  scene.add(mallRail);
+
   pushCollider(colliders, mx, mz, mw, mh, md);
 
   const cx2 = 81;
   const cz2 = 31;
   const r2 = 7.4;
   const h2 = 28;
-  buildSingleGlassTower(scene, cx2, cz2, r2, h2, 8, materials, assets, false);
+  buildSingleGlassTower(scene, cx2, cz2, r2, h2, 8, materials, assets, false, animatedBeacons);
   pushCollider(colliders, cx2, cz2, 14.5, h2, 14.5);
+
+  let elapsed = 0;
+  return {
+    update(dt) {
+      elapsed += dt;
+      for (const b of animatedBeacons) {
+        const wave = 0.5 + 0.5 * Math.sin(elapsed * 3.4 + b.phase);
+        const pulse = Math.pow(wave, 2.2);
+        b.mat.emissiveIntensity = 0.3 + pulse * 3.8;
+      }
+    },
+  };
 }
 
 function buildParkMosque(scene, colliders, mx, mz, assets) {
@@ -421,6 +475,34 @@ export function buildSelcukluArchAndPark(scene, materials, colliders, assets) {
   crown2.position.y = 14.5;
   archGroup.add(crown1, crown2);
 
+  // Sivri kemer iç pervaz silmesi ve tepe kilit taşı kabartması
+  const archFrameShape = new THREE.Shape();
+  archFrameShape.moveTo(-3.45, 0);
+  archFrameShape.lineTo(-3.45, 7.0);
+  archFrameShape.quadraticCurveTo(-2.95, 10.15, 0, 11.55);
+  archFrameShape.quadraticCurveTo(2.95, 10.15, 3.45, 7.0);
+  archFrameShape.lineTo(3.45, 0);
+  archFrameShape.lineTo(2.95, 0);
+  archFrameShape.lineTo(2.95, 6.8);
+  archFrameShape.quadraticCurveTo(2.55, 9.6, 0, 10.9);
+  archFrameShape.quadraticCurveTo(-2.55, 9.6, -2.95, 6.8);
+  archFrameShape.lineTo(-2.95, 0);
+  archFrameShape.closePath();
+
+  const archFrameGeo = new THREE.ExtrudeGeometry(archFrameShape, {
+    depth: 2.48,
+    bevelEnabled: false,
+  });
+  archFrameGeo.translate(0, 0, -1.24);
+  archGroup.add(new THREE.Mesh(archFrameGeo, assets.selcukluTrimMat));
+
+  const keystone = new THREE.Mesh(
+    new THREE.BoxGeometry(0.68, 0.85, 2.58),
+    assets.selcukluTrimMat
+  );
+  keystone.position.set(0, 11.2, 0);
+  archGroup.add(keystone);
+
   const bollardGeo = new THREE.BoxGeometry(0.65, 2.3, 0.65);
   for (const side of [-1, 1]) {
     for (let k = 1; k <= 4; k++) {
@@ -491,6 +573,8 @@ export function buildSelcukluArchAndPark(scene, materials, colliders, assets) {
     [-35, 44, -0.68],
     [-45, 52, 0.9],
     [-33, 56, -0.68],
+    [-49, 64, 0.9],
+    [-38, 66, -0.68],
   ];
   for (const [bx, bz, brot] of benchCoords) {
     const bench = new THREE.Group();
@@ -598,6 +682,41 @@ export function buildSelcukluArchAndPark(scene, materials, colliders, assets) {
   leafCrowns.instanceMatrix.needsUpdate = true;
   scene.add(leafCrowns);
 
+  // 2053 kıyamet parkı: kurumuş/yanmış yapraksız 4 ağaç (InstancedMesh)
+  const deadCoords = [
+    [-52, 46], [-26, 56], [-64, 56], [-48, 66],
+  ];
+  const deadTrunks = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.18, 0.3, 3.4, 6),
+    assets.deadTreeMat,
+    deadCoords.length
+  );
+  const deadLimbs = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.06, 0.12, 1.9, 5),
+    assets.deadTreeMat,
+    deadCoords.length * 2
+  );
+  deadTrunks.castShadow = true;
+  deadCoords.forEach(([tx, tz], i) => {
+    dummy.position.set(tx, 1.7, tz);
+    dummy.rotation.set(0.04 * (i % 2 ? 1 : -1), i * 1.1, 0.05);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    deadTrunks.setMatrixAt(i, dummy.matrix);
+    pushCollider(colliders, tx, tz, 0.7, 3.2, 0.7);
+
+    for (let b = 0; b < 2; b++) {
+      const ang = i * 1.1 + b * Math.PI * 0.85;
+      dummy.position.set(tx + Math.cos(ang) * 0.45, 3.15, tz + Math.sin(ang) * 0.45);
+      dummy.rotation.set(0.65 * Math.sin(ang), ang, -0.65 * Math.cos(ang));
+      dummy.updateMatrix();
+      deadLimbs.setMatrixAt(i * 2 + b, dummy.matrix);
+    }
+  });
+  deadTrunks.instanceMatrix.needsUpdate = true;
+  deadLimbs.instanceMatrix.needsUpdate = true;
+  scene.add(deadTrunks, deadLimbs);
+
   buildParkMosque(scene, colliders, -31, 79, assets);
 
   addDetailedBuilding(
@@ -615,6 +734,7 @@ export function buildSelcukluArchAndPark(scene, materials, colliders, assets) {
       ledgeMat: materials.aptCream,
       balconyFront: '-z',
       cornerStrips: true,
+      addAcUnits: true,
     },
     materials,
     assets
@@ -635,6 +755,7 @@ export function buildSelcukluArchAndPark(scene, materials, colliders, assets) {
       ledgeMat: materials.whiteWall,
       balconyFront: '-z',
       cornerStrips: true,
+      addAcUnits: true,
     },
     materials,
     assets

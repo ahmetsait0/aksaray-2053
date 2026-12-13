@@ -32,6 +32,7 @@ export function addDetailedBuilding(scene, colliders, cfg, materials, assets) {
     signMat = null,
     awningMat = null,
     cornerStrips = false,
+    addAcUnits = false,
   } = cfg;
 
   const group = new THREE.Group();
@@ -120,6 +121,7 @@ export function addDetailedBuilding(scene, colliders, cfg, materials, assets) {
   if (floors > 0) {
     const startY = hasShop ? shopH + 0.6 : 2.2;
     const step = (h - startY - 0.8) / floors;
+    const acPlacements = [];
 
     for (let i = 0; i < floors; i++) {
       const floorY = startY + i * step;
@@ -179,8 +181,41 @@ export function addDetailedBuilding(scene, colliders, cfg, materials, assets) {
             topBar.position.set(dir * (w / 2 + 1.06), floorY + 1.08, offset);
           }
           group.add(slab, rail, topBar);
+
+          if (addAcUnits && (i + b) % 2 === 0) {
+            const acOffset = offset + (b % 2 === 0 ? 1 : -1) * (bWidth * 0.34);
+            if (isZ) {
+              acPlacements.push({
+                x: acOffset,
+                y: floorY + 1.45,
+                z: dir * (d / 2 + 0.2),
+                rotY: dir > 0 ? 0 : Math.PI,
+              });
+            } else {
+              acPlacements.push({
+                x: dir * (w / 2 + 0.2),
+                y: floorY + 1.45,
+                z: acOffset,
+                rotY: dir > 0 ? Math.PI / 2 : -Math.PI / 2,
+              });
+            }
+          }
         }
       }
+    }
+
+    if (acPlacements.length > 0) {
+      const acGeo = new THREE.BoxGeometry(0.75, 0.55, 0.36);
+      const acInst = new THREE.InstancedMesh(acGeo, assets.acUnitMat, acPlacements.length);
+      const dummy = new THREE.Object3D();
+      acPlacements.forEach((p, idx) => {
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(0, p.rotY, 0);
+        dummy.updateMatrix();
+        acInst.setMatrixAt(idx, dummy.matrix);
+      });
+      acInst.instanceMatrix.needsUpdate = true;
+      group.add(acInst);
     }
   }
 
@@ -210,6 +245,20 @@ export function addDetailedBuilding(scene, colliders, cfg, materials, assets) {
     roof.position.y = h + roofH / 2 + 0.15;
     roof.castShadow = true;
     group.add(roof);
+
+    const chimney = new THREE.Mesh(
+      new THREE.BoxGeometry(0.65, 1.35, 0.65),
+      materials.concrete
+    );
+    chimney.position.set(w * 0.18, h + roofH * 0.55 + 0.5, -d * 0.14);
+    group.add(chimney);
+
+    const tvMast = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.03, 0.04, 2.2, 5),
+      assets.metalRailMat
+    );
+    tvMast.position.set(-w * 0.22, h + roofH * 0.45 + 1.1, d * 0.12);
+    group.add(tvMast);
   } else {
     const penthouse = new THREE.Mesh(
       new THREE.BoxGeometry(Math.min(4.2, w * 0.32), 2.1, Math.min(3.8, d * 0.32)),
@@ -217,6 +266,13 @@ export function addDetailedBuilding(scene, colliders, cfg, materials, assets) {
     );
     penthouse.position.set(0, h + 1.05, 0);
     group.add(penthouse);
+
+    const tank = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.65, 0.65, 1.4, 8),
+      assets.metalRailMat
+    );
+    tank.position.set(w * 0.22, h + 0.75, -d * 0.2);
+    group.add(tank);
   }
 
   scene.add(group);

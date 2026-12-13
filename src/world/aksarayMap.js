@@ -8,7 +8,8 @@ import {
   CENTER_ISLAND_HEIGHT,
   CENTER_ISLAND_RADIUS,
 } from './centerIsland.js';
-import { buildLandmarks } from './landmarks.js';
+import { buildBuildings } from './buildings.js';
+import { buildStreetFurniture } from './streetFurniture.js';
 import { buildKarakol } from './karakol.js';
 import { buildSecretHatch, SHAFT_BOUNDS } from './secretHatch.js';
 import { buildSupplyStations } from './supplyStations.js';
@@ -30,7 +31,12 @@ export function createAksarayMap(scene, gameState, { maxAnisotropy = 8 } = {}) {
     maxAnisotropy
   );
   buildCenterIsland(scene, materials, colliders, SHAFT_BOUNDS);
-  buildLandmarks(scene, materials, colliders);
+  const buildings = buildBuildings(scene, materials, colliders, maxAnisotropy);
+  const streetFurniture = buildStreetFurniture(scene, materials, colliders, {
+    centerIslandRadius: CENTER_ISLAND_RADIUS,
+    centerIslandHeight: CENTER_ISLAND_HEIGHT,
+    getUnderpassGroundHeight,
+  });
   const karakol = buildKarakol(scene, materials, colliders);
   const secretHatch = buildSecretHatch(scene, materials, colliders, gameState);
   const supplyStations = buildSupplyStations(scene, materials, colliders, gameState);
@@ -52,6 +58,8 @@ export function createAksarayMap(scene, gameState, { maxAnisotropy = 8 } = {}) {
 
   function update(dt) {
     intersection.update(dt);
+    buildings.update(dt);
+    streetFurniture.update(dt);
     secretHatch.update(dt);
     supplyStations.update(dt);
   }

@@ -47,63 +47,6 @@ function addWindowSpan(scene, colliders, wallMat, trimMat, axis, fixedPos, t0, t
   makeBox(t0, t1, sillTop, sillTop + 0.06, trimMat, false);
 }
 
-function buildMonument(scene, materials, colliders, x, yBase, z) {
-  const group = new THREE.Group();
-  group.position.set(x, yBase, z);
-
-  const pedestal = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.9, 1.05, 0.72, 8),
-    materials.concrete
-  );
-  pedestal.position.y = 0.36;
-  pedestal.castShadow = true;
-  pedestal.receiveShadow = true;
-  group.add(pedestal);
-
-  // 3 kollu kavisli Aksaray anıt kolları (120 derece arayla)
-  for (let i = 0; i < 3; i++) {
-    const ang = (i * Math.PI * 2) / 3;
-    const armCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(Math.cos(ang) * 0.45, 0.65, Math.sin(ang) * 0.45),
-      new THREE.Vector3(Math.cos(ang) * 1.15, 2.7, Math.sin(ang) * 1.15),
-      new THREE.Vector3(Math.cos(ang) * 0.78, 4.6, Math.sin(ang) * 0.78),
-      new THREE.Vector3(Math.cos(ang) * 0.14, 5.85, Math.sin(ang) * 0.14),
-    ]);
-    const arm = new THREE.Mesh(
-      new THREE.TubeGeometry(armCurve, 14, 0.11, 8, false),
-      materials.lampMetal
-    );
-    arm.castShadow = true;
-    group.add(arm);
-  }
-
-  // Üst merkezde ay-yıldızlı alem
-  const crescent = new THREE.Mesh(
-    new THREE.TorusGeometry(0.46, 0.075, 8, 20, Math.PI * 1.45),
-    materials.starGlow
-  );
-  crescent.position.set(0, 6.25, 0);
-  crescent.rotation.z = Math.PI * 0.65;
-  group.add(crescent);
-
-  const starCore = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.18, 0),
-    materials.starGlow
-  );
-  starCore.position.set(0.24, 6.32, 0);
-  group.add(starCore);
-
-  scene.add(group);
-  colliders.push({
-    minX: x - 0.95,
-    maxX: x + 0.95,
-    minY: yBase,
-    maxY: yBase + 3.2,
-    minZ: z - 0.95,
-    maxZ: z + 0.95,
-  });
-}
-
 function buildRoofSandbags(scene, colliders, roofY, sandbagMat, postMat) {
   const half = KARAKOL_CONFIG.halfSize;
   const bagGeo = new THREE.BoxGeometry(0.76, 0.3, 0.44);
@@ -315,9 +258,8 @@ export function buildKarakol(scene, materials, colliders) {
   flagMesh.position.set(-2.95, roofY + 5.2, -4.35);
   scene.add(flagMesh);
 
-  // 5. Dış HESCO Bariyerleri, Komuta Masası/Cephane ve 3 Kollu Anıt
+  // 5. Dış HESCO Bariyerleri ve Komuta Masası/Cephane (3 Kollu Anıt streetFurniture.js içindedir)
   buildHescoBarriers(scene, colliders, floorY, hescoMat, trimMat);
-  buildMonument(scene, materials, colliders, 0, floorY, 7.0);
 
   // Güneybatı iç köşede komuta masası ve mühimmat kasaları
   addBox(scene, colliders, -4.55, -2.85, floorY, floorY + 0.88, 2.6, 3.6, trimMat, true);

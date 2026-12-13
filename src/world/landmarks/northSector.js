@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyBoxWorldUVs } from '../textures.js';
 import {
   addDetailedBuilding,
   addRooftopTelecomMast,
@@ -57,10 +58,10 @@ function buildModernDarkOfficeBuilding(scene, materials, colliders, assets) {
   group.add(shopGlass);
 
   const redRibbon = new THREE.Mesh(
-    new THREE.BoxGeometry(w * 0.62, 0.85, 0.28),
-    materials.signRed
+    new THREE.BoxGeometry(w * 0.68, 0.95, 0.28),
+    assets.officeRedSignMat
   );
-  redRibbon.position.set(-2.5, groundH - 0.55, d / 2 + 0.26);
+  redRibbon.position.set(-2.2, groundH - 0.55, d / 2 + 0.28);
   group.add(redRibbon);
 
   const cols = 4;
@@ -92,6 +93,13 @@ function buildModernDarkOfficeBuilding(scene, materials, colliders, assets) {
     rail.position.set(0, fy + 0.68, d / 2 + 1.15);
     group.add(rail);
 
+    const railTop = new THREE.Mesh(
+      new THREE.BoxGeometry(w - 0.72, 0.07, 0.12),
+      assets.metalRailMat
+    );
+    railTop.position.set(0, fy + 1.22, d / 2 + 1.15);
+    group.add(railTop);
+
     const backWin = new THREE.Mesh(backWinGeo, materials.darkGlass);
     backWin.position.set(0, fy + stepY * 0.48, d / 2 + 0.04);
     group.add(backWin);
@@ -104,6 +112,15 @@ function buildModernDarkOfficeBuilding(scene, materials, colliders, assets) {
   roofCap.position.set(0, h + 0.25, 0.55);
   group.add(roofCap);
 
+  for (const hx of [-4.2, 4.2]) {
+    const hvac = new THREE.Mesh(
+      new THREE.BoxGeometry(1.8, 1.05, 1.4),
+      assets.acUnitMat
+    );
+    hvac.position.set(hx, h + 1.1, -1.2);
+    group.add(hvac);
+  }
+
   scene.add(group);
   pushCollider(colliders, bx, bz, w, h, d + 1.1);
 }
@@ -111,21 +128,29 @@ function buildModernDarkOfficeBuilding(scene, materials, colliders, assets) {
 export function buildNorthAndNortheast(scene, materials, colliders, assets) {
   // 1) Kırmızı Tuğla Yan Cepheli + Krem Ön Cepheli Köşe Bina (X ∈ [14, 26], Bediüzzaman Cd. dışı!)
   const brickMaterials = [
-    materials.redBrick,
+    assets.redBrickPbrMat,
     assets.brickFrontMat,
     materials.concrete,
     materials.concrete,
-    materials.redBrick,
+    assets.redBrickPbrMat,
     assets.brickFrontMat,
   ];
-  const brickBldg = new THREE.Mesh(
-    new THREE.BoxGeometry(12, 19, 14),
-    brickMaterials
-  );
+  const brickGeo = applyBoxWorldUVs(new THREE.BoxGeometry(12, 19, 14), 4.5, 4.5);
+  const brickBldg = new THREE.Mesh(brickGeo, brickMaterials);
   brickBldg.position.set(20, 9.5, -39);
   brickBldg.castShadow = true;
   brickBldg.receiveShadow = true;
   scene.add(brickBldg);
+
+  // Tuğla yan cephelerde ince koyu pencere nişleri
+  const sideWinGeo = new THREE.BoxGeometry(0.12, 1.65, 1.25);
+  for (let fy = 6.2; fy <= 15.8; fy += 3.2) {
+    for (const wz of [-42.5, -39.0, -35.5]) {
+      const win = new THREE.Mesh(sideWinGeo, materials.darkGlass);
+      win.position.set(26.02, fy, wz);
+      scene.add(win);
+    }
+  }
 
   const brickParapet = new THREE.Mesh(
     new THREE.BoxGeometry(12.3, 0.7, 14.3),
@@ -219,6 +244,7 @@ export function buildNorthAndNortheast(scene, materials, colliders, assets) {
       balconyFront: '-x',
       pitchedRoof: true,
       signMat: assets.esnafSignMats[2],
+      addAcUnits: true,
     },
     materials,
     assets
@@ -243,6 +269,7 @@ export function buildNorthAndNortheast(scene, materials, colliders, assets) {
       pitchedRoof: true,
       signMat: assets.esnafSignMats[3],
       awningMat: materials.awningRed,
+      addAcUnits: true,
     },
     materials,
     assets
@@ -265,6 +292,7 @@ export function buildNorthAndNortheast(scene, materials, colliders, assets) {
       balconyFront: '+z',
       pitchedRoof: true,
       signMat: assets.esnafSignMats[0],
+      addAcUnits: true,
     },
     materials,
     assets
@@ -287,6 +315,7 @@ export function buildNorthAndNortheast(scene, materials, colliders, assets) {
       balconyFront: '+z',
       pitchedRoof: true,
       signMat: assets.esnafSignMats[1],
+      addAcUnits: true,
     },
     materials,
     assets
@@ -369,18 +398,41 @@ function buildBazaarBlock(
       awningMat
     );
 
+    const shutterCoverage = 0.36 + (((i * 3 + seedOffset) % 4) * 0.12); // %36 - %72 yarı kapalı paslı kepenk
+    const shutterH = 2.5 * shutterCoverage;
+    const shutter = new THREE.Mesh(
+      new THREE.BoxGeometry(
+        isX ? 0.08 : unitSpan - 0.56,
+        shutterH,
+        isX ? unitSpan - 0.56 : 0.08
+      ),
+      assets.shutterMat
+    );
+    const shutterLip = new THREE.Mesh(
+      new THREE.BoxGeometry(
+        isX ? 0.12 : unitSpan - 0.52,
+        0.09,
+        isX ? unitSpan - 0.52 : 0.12
+      ),
+      assets.anthraciteMat
+    );
+
     if (isX) {
       vitrine.position.set(dir * (w / 2 + 0.1), 1.4, offset);
+      shutter.position.set(dir * (w / 2 + 0.19), 2.65 - shutterH / 2, offset);
+      shutterLip.position.set(dir * (w / 2 + 0.2), 2.65 - shutterH, offset);
       sign.position.set(dir * (w / 2 + 0.18), 3.35, offset);
       awning.position.set(dir * (w / 2 + 0.9), 2.75, offset);
       awning.rotation.z = -dir * 0.28;
     } else {
       vitrine.position.set(offset, 1.4, dir * (d / 2 + 0.1));
+      shutter.position.set(offset, 2.65 - shutterH / 2, dir * (d / 2 + 0.19));
+      shutterLip.position.set(offset, 2.65 - shutterH, dir * (d / 2 + 0.2));
       sign.position.set(offset, 3.35, dir * (d / 2 + 0.18));
       awning.position.set(offset, 2.75, dir * (d / 2 + 0.9));
       awning.rotation.x = dir * 0.28;
     }
-    group.add(vitrine, sign, awning);
+    group.add(vitrine, shutter, shutterLip, sign, awning);
   }
 
   const parapet = new THREE.Mesh(
@@ -426,17 +478,13 @@ export function buildNorthwestBazaar(scene, materials, colliders, assets) {
     1
   );
 
-  // Bediüzzaman Caddesi üstüne gerili ay-yıldızlı Türk bayrağı ipleri
+  // Bediüzzaman Caddesi üstüne gerili halatlar ve rüzgârda dalgalanan Türk bayrakları
   const wireZs = [-28, -42, -56, -70, -84];
   const flagsPerWire = 11;
   const flagGeo = new THREE.PlaneGeometry(1.05, 0.7);
-  const flags = new THREE.InstancedMesh(
-    flagGeo,
-    assets.flagMat,
-    wireZs.length * flagsPerWire
-  );
+  const freshAnchors = [];
+  const weatheredAnchors = [];
   const dummy = new THREE.Object3D();
-  let fIdx = 0;
 
   for (const wz of wireZs) {
     const curve = new THREE.QuadraticBezierCurve3(
@@ -454,15 +502,50 @@ export function buildNorthwestBazaar(scene, materials, colliders, assets) {
       const t = (i + 1) / (flagsPerWire + 1);
       const pt = curve.getPoint(t);
       const tangent = curve.getTangent(t);
-      const sway = Math.sin(i * 1.4 + wz * 0.2) * 0.12;
-
-      dummy.position.set(pt.x, pt.y - 0.38, pt.z);
-      dummy.rotation.set(sway, 0, Math.atan2(tangent.y, tangent.x) * 0.35);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      flags.setMatrixAt(fIdx++, dummy.matrix);
+      const anchor = {
+        x: pt.x,
+        y: pt.y - 0.38,
+        z: pt.z,
+        baseRotZ: Math.atan2(tangent.y, tangent.x) * 0.35,
+        phase: i * 1.15 + wz * 0.18,
+        speed: 2.2 + ((i * 7 + Math.abs(wz)) % 5) * 0.28,
+      };
+      if ((i + Math.abs(wz)) % 5 === 0) weatheredAnchors.push(anchor);
+      else freshAnchors.push(anchor);
     }
   }
-  flags.instanceMatrix.needsUpdate = true;
-  scene.add(flags);
+
+  const freshFlags = new THREE.InstancedMesh(flagGeo, assets.flagMat, freshAnchors.length);
+  const weatheredFlags = new THREE.InstancedMesh(
+    flagGeo,
+    assets.weatheredFlagMat,
+    weatheredAnchors.length
+  );
+  scene.add(freshFlags, weatheredFlags);
+
+  function syncFlags(instMesh, anchors, time) {
+    for (let i = 0; i < anchors.length; i++) {
+      const a = anchors[i];
+      const swayX = Math.sin(time * a.speed + a.phase) * 0.18 + 0.08;
+      const flutterY = Math.cos(time * (a.speed * 1.45) + a.phase * 1.3) * 0.11;
+      dummy.position.set(a.x, a.y, a.z);
+      dummy.rotation.set(swayX, flutterY, a.baseRotZ);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      instMesh.setMatrixAt(i, dummy.matrix);
+    }
+    instMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  syncFlags(freshFlags, freshAnchors, 0);
+  syncFlags(weatheredFlags, weatheredAnchors, 0);
+
+  let elapsed = 0;
+  return {
+    update(dt) {
+      elapsed += dt;
+      syncFlags(freshFlags, freshAnchors, elapsed);
+      syncFlags(weatheredFlags, weatheredAnchors, elapsed);
+    },
+  };
 }
