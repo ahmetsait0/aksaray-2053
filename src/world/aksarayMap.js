@@ -11,6 +11,7 @@ import {
 import { buildLandmarks } from './landmarks.js';
 import { buildKarakol } from './karakol.js';
 import { buildSecretHatch, SHAFT_BOUNDS } from './secretHatch.js';
+import { buildSupplyStations } from './supplyStations.js';
 import { buildBoundaries, MAP_BOUNDS } from './boundaries.js';
 
 /**
@@ -31,6 +32,7 @@ export function createAksarayMap(scene, gameState) {
   buildLandmarks(scene, materials, colliders);
   const karakol = buildKarakol(scene, materials, colliders);
   const secretHatch = buildSecretHatch(scene, materials, colliders, gameState);
+  const supplyStations = buildSupplyStations(scene, materials, colliders, gameState);
   buildBoundaries(scene, materials, colliders);
 
   function groundHeightAt(x, z, currentY = 0) {
@@ -50,6 +52,26 @@ export function createAksarayMap(scene, gameState) {
   function update(dt) {
     intersection.update(dt);
     secretHatch.update(dt);
+    supplyStations.update(dt);
+  }
+
+  function getInteractPrompt(camera, playerPos) {
+    return (
+      supplyStations.getInteractPrompt(camera, playerPos) ||
+      secretHatch.getInteractPrompt(camera, playerPos)
+    );
+  }
+
+  function interact(camera, playerPos, handlers) {
+    if (supplyStations.interact(camera, playerPos, handlers)) {
+      return true;
+    }
+    return secretHatch.interact(camera, playerPos);
+  }
+
+  function resetWorld() {
+    gameState.world.hatchOpen = false;
+    supplyStations.resetForWave();
   }
 
   return {
@@ -57,8 +79,10 @@ export function createAksarayMap(scene, gameState) {
     bounds: MAP_BOUNDS,
     groundHeightAt,
     update,
-    getInteractPrompt: secretHatch.getInteractPrompt,
-    interact: secretHatch.interact,
+    getInteractPrompt,
+    interact,
+    resetSupplyStations: supplyStations.resetForWave,
+    resetWorld,
     ladder: secretHatch.ladderVolume,
     isHatchOpen: () => gameState.world.hatchOpen,
   };

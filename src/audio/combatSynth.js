@@ -1,0 +1,295 @@
+/**
+ * Şarjör, bomba, bıçak, duvar sekmesi ve CoD/Battlefield tarzı vuruş/headshot/kill sesleri.
+ */
+
+export function playReloadStageSynth(bus, stage) {
+  const t = bus.ctx.currentTime;
+  if (stage === 'out') {
+    bus.tone(t, { type: 'square', freqStart: 620, freqEnd: 310, duration: 0.03, gainPeak: 0.09 });
+    bus.noiseBurst(t + 0.015, {
+      buffer: bus.whiteNoise,
+      duration: 0.085,
+      filterType: 'bandpass',
+      freqStart: 1650,
+      freqEnd: 780,
+      q: 2.5,
+      gainPeak: 0.18,
+      wetAmount: 0.15,
+    });
+  } else if (stage === 'in') {
+    bus.tone(t, { type: 'triangle', freqStart: 185, freqEnd: 75, duration: 0.06, gainPeak: 0.22 });
+    bus.tone(t + 0.022, { type: 'square', freqStart: 920, freqEnd: 540, duration: 0.03, gainPeak: 0.11 });
+    bus.noiseBurst(t + 0.01, {
+      buffer: bus.whiteNoise,
+      duration: 0.065,
+      filterType: 'bandpass',
+      freqStart: 2200,
+      freqEnd: 1200,
+      q: 3.0,
+      gainPeak: 0.2,
+      wetAmount: 0.15,
+    });
+  } else if (stage === 'rack') {
+    // Kurma kolu "çak-çak"
+    bus.noiseBurst(t, {
+      buffer: bus.whiteNoise,
+      duration: 0.055,
+      filterType: 'bandpass',
+      freqStart: 2600,
+      freqEnd: 1500,
+      q: 3.2,
+      gainPeak: 0.18,
+      wetAmount: 0.2,
+    });
+    bus.noiseBurst(t + 0.09, {
+      buffer: bus.whiteNoise,
+      duration: 0.055,
+      filterType: 'bandpass',
+      freqStart: 3100,
+      freqEnd: 1750,
+      q: 3.4,
+      gainPeak: 0.2,
+      wetAmount: 0.2,
+    });
+    bus.tone(t + 0.09, { type: 'square', freqStart: 680, freqEnd: 340, duration: 0.032, gainPeak: 0.1 });
+  }
+}
+
+export function playGrenadePinSynth(bus) {
+  const t = bus.ctx.currentTime;
+  bus.tone(t, { type: 'sine', freqStart: 2600, freqEnd: 1750, duration: 0.055, gainPeak: 0.13, wetAmount: 0.2 });
+  bus.noiseBurst(t + 0.025, {
+    buffer: bus.whiteNoise,
+    duration: 0.045,
+    filterType: 'highpass',
+    freqStart: 3200,
+    freqEnd: 1900,
+    gainPeak: 0.11,
+    wetAmount: 0.15,
+  });
+}
+
+export function playGrenadeBounceSynth(bus, speed) {
+  const t = bus.ctx.currentTime;
+  const vol = Math.min(0.24, Math.max(0.05, speed * 0.019));
+  bus.tone(t, { type: 'triangle', freqStart: 720, freqEnd: 320, duration: 0.05, gainPeak: vol, wetAmount: 0.38 });
+  bus.noiseBurst(t, {
+    buffer: bus.whiteNoise,
+    duration: 0.035,
+    filterType: 'bandpass',
+    freqStart: 1850,
+    freqEnd: 950,
+    q: 2.2,
+    gainPeak: vol * 0.75,
+    wetAmount: 0.35,
+  });
+}
+
+export function playExplosionSynth(bus, distance = 5) {
+  const t = bus.ctx.currentTime;
+  const atten = Math.max(0.22, 1 - distance / 58);
+
+  // Şok dalgası + sub-bass gümbürtü + kulak dolduran patlama + dökülen moloz
+  bus.noiseBurst(t, {
+    buffer: bus.crackNoise,
+    duration: 0.035,
+    filterType: 'bandpass',
+    freqStart: 2400,
+    freqEnd: 650,
+    q: 0.7,
+    attack: 0.001,
+    gainPeak: 0.72 * atten,
+    wetAmount: 0.4,
+  });
+  bus.tone(t, {
+    type: 'sine',
+    freqStart: 105,
+    freqEnd: 22,
+    duration: 0.78,
+    attack: 0.002,
+    gainPeak: 0.85 * atten,
+    wetAmount: 0.35,
+  });
+  bus.noiseBurst(t, {
+    buffer: bus.pinkNoise,
+    duration: 0.72,
+    filterType: 'lowpass',
+    freqStart: 1950,
+    freqEnd: 110,
+    attack: 0.004,
+    gainPeak: 0.72 * atten,
+    wetAmount: 0.85,
+  });
+
+  // Patlama sonrası taş / moloz dökülmesi
+  for (let i = 0; i < 4; i += 1) {
+    const dt = 0.14 + i * 0.11 + Math.random() * 0.05;
+    bus.noiseBurst(t + dt, {
+      buffer: bus.whiteNoise,
+      duration: 0.065,
+      filterType: 'bandpass',
+      freqStart: 1150 + Math.random() * 700,
+      freqEnd: 420,
+      q: 1.6,
+      gainPeak: (0.14 - i * 0.025) * atten,
+      wetAmount: 0.55,
+    });
+  }
+}
+
+export function playKnifeSwingSynth(bus, isHeavy = false) {
+  const t = bus.ctx.currentTime;
+  bus.noiseBurst(t, {
+    buffer: bus.whiteNoise,
+    duration: isHeavy ? 0.24 : 0.15,
+    filterType: 'bandpass',
+    freqStart: isHeavy ? 1750 : 2400,
+    freqEnd: isHeavy ? 340 : 540,
+    q: 2.0,
+    gainPeak: isHeavy ? 0.26 : 0.19,
+    wetAmount: 0.15,
+  });
+}
+
+export function playKnifeHitSynth(bus) {
+  const t = bus.ctx.currentTime;
+  bus.tone(t, { type: 'triangle', freqStart: 220, freqEnd: 58, duration: 0.095, gainPeak: 0.28, wetAmount: 0.12 });
+  bus.noiseBurst(t, {
+    buffer: bus.whiteNoise,
+    duration: 0.075,
+    filterType: 'bandpass',
+    freqStart: 2900,
+    freqEnd: 1050,
+    q: 1.8,
+    gainPeak: 0.18,
+    wetAmount: 0.15,
+  });
+}
+
+export function playHitmarkerSynth(bus, isHeadshot = false) {
+  const t = bus.ctx.currentTime;
+  if (isHeadshot) {
+    // Asla gözden kaçmayan keskin, çıtır "kırılma / dink" headshot sesi
+    bus.noiseBurst(t, {
+      buffer: bus.crackNoise,
+      duration: 0.024,
+      filterType: 'bandpass',
+      freqStart: 3600,
+      freqEnd: 1800,
+      q: 2.2,
+      attack: 0.001,
+      gainPeak: 0.26,
+      wetAmount: 0.05,
+    });
+    bus.tone(t, { type: 'sine', freqStart: 1920, freqEnd: 1260, duration: 0.065, gainPeak: 0.22, wetAmount: 0.05 });
+    bus.tone(t + 0.025, { type: 'triangle', freqStart: 2750, freqEnd: 1850, duration: 0.07, gainPeak: 0.18, wetAmount: 0.05 });
+  } else {
+    bus.tone(t, { type: 'triangle', freqStart: 880, freqEnd: 520, duration: 0.036, gainPeak: 0.11, wetAmount: 0.02 });
+  }
+}
+
+export function playZombieHitSynth(bus) {
+  // Tatmin edici boğuk et darbesi ("thwack")
+  const t = bus.ctx.currentTime;
+  bus.tone(t, { type: 'sine', freqStart: 165, freqEnd: 48, duration: 0.085, gainPeak: 0.28, wetAmount: 0.08 });
+  bus.noiseBurst(t, {
+    buffer: bus.pinkNoise,
+    duration: 0.065,
+    filterType: 'lowpass',
+    freqStart: 1100,
+    freqEnd: 240,
+    attack: 0.002,
+    gainPeak: 0.24,
+    wetAmount: 0.1,
+  });
+}
+
+export function playArmorHitSynth(bus) {
+  // Zırhlı zombide metalik sekme ("tınk / çın")
+  const t = bus.ctx.currentTime;
+  bus.tone(t, { type: 'triangle', freqStart: 2250, freqEnd: 1120, duration: 0.075, gainPeak: 0.2, wetAmount: 0.22 });
+  bus.tone(t + 0.012, { type: 'sine', freqStart: 3150, freqEnd: 1950, duration: 0.06, gainPeak: 0.13, wetAmount: 0.22 });
+}
+
+export function playKillConfirmSynth(bus, isHeadshot = false) {
+  // Hafif ama tatmin edici son darbe bas vurgusu
+  const t = bus.ctx.currentTime;
+  bus.tone(t, {
+    type: 'sine',
+    freqStart: isHeadshot ? 135 : 115,
+    freqEnd: 38,
+    duration: 0.11,
+    gainPeak: 0.22,
+    wetAmount: 0.12,
+  });
+  bus.tone(t + 0.01, {
+    type: 'sine',
+    freqStart: isHeadshot ? 840 : 580,
+    freqEnd: isHeadshot ? 1380 : 920,
+    duration: 0.08,
+    gainPeak: 0.14,
+    wetAmount: 0.08,
+  });
+}
+
+export function playZombieDeathSynth(bus, typeId = 'walker') {
+  const t = bus.ctx.currentTime;
+  const baseFreq = typeId === 'armored' ? 88 : typeId === 'runner' ? 162 : 118;
+  bus.tone(t, { type: 'sawtooth', freqStart: baseFreq, freqEnd: 36, duration: 0.36, gainPeak: 0.2, wetAmount: 0.35 });
+  bus.noiseBurst(t + 0.03, {
+    buffer: bus.pinkNoise,
+    duration: 0.28,
+    filterType: 'bandpass',
+    freqStart: 680,
+    freqEnd: 170,
+    q: 1.5,
+    gainPeak: 0.16,
+    wetAmount: 0.38,
+  });
+}
+
+export function playZombieAttackSynth(bus) {
+  const t = bus.ctx.currentTime;
+  bus.noiseBurst(t, {
+    buffer: bus.whiteNoise,
+    duration: 0.15,
+    filterType: 'bandpass',
+    freqStart: 1200,
+    freqEnd: 340,
+    q: 1.5,
+    gainPeak: 0.18,
+    wetAmount: 0.25,
+  });
+}
+
+export function playEmptyClickSynth(bus) {
+  const t = bus.ctx.currentTime;
+  bus.tone(t, { type: 'square', freqStart: 980, freqEnd: 460, duration: 0.026, gainPeak: 0.11, wetAmount: 0.05 });
+}
+
+export function playEquipSynth(bus) {
+  const t = bus.ctx.currentTime;
+  bus.noiseBurst(t, {
+    buffer: bus.whiteNoise,
+    duration: 0.085,
+    filterType: 'bandpass',
+    freqStart: 980,
+    freqEnd: 520,
+    q: 1.7,
+    gainPeak: 0.11,
+    wetAmount: 0.1,
+  });
+}
+
+export function playImpactSynth(bus) {
+  const t = bus.ctx.currentTime;
+  bus.noiseBurst(t, {
+    buffer: bus.whiteNoise,
+    duration: 0.052,
+    filterType: 'highpass',
+    freqStart: 2500,
+    freqEnd: 950,
+    gainPeak: 0.085,
+    wetAmount: 0.32,
+  });
+}

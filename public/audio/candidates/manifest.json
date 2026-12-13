@@ -1,0 +1,205 @@
+{
+  "mpt76": [
+    {
+      "index": 1,
+      "file": "mpt76_1.mp3",
+      "id": 515322,
+      "name": "AR15 - Single Shot",
+      "author": "GeneralSigma",
+      "url": "https://freesound.org/people/GeneralSigma/sounds/515322/",
+      "duration": 0.723
+    },
+    {
+      "index": 2,
+      "file": "mpt76_2.mp3",
+      "id": 163457,
+      "name": "AK47 Shot",
+      "author": "LeMudCrab",
+      "url": "https://freesound.org/people/LeMudCrab/sounds/163457/",
+      "duration": 0.599
+    },
+    {
+      "index": 3,
+      "file": "mpt76_3.mp3",
+      "id": 427598,
+      "name": "AR15 pistol shot",
+      "author": "michorvath",
+      "url": "https://freesound.org/people/michorvath/sounds/427598/",
+      "duration": 0.909
+    }
+  ],
+  "shotgun": [
+    {
+      "index": 1,
+      "file": "shotgun_1.mp3",
+      "id": 564480,
+      "name": "Shotgun Shot sfx",
+      "author": "lumikon",
+      "url": "https://freesound.org/people/lumikon/sounds/564480/",
+      "duration": 1.234
+    },
+    {
+      "index": 2,
+      "file": "shotgun_2.mp3",
+      "id": 658858,
+      "name": "Shoot",
+      "author": "D4XX",
+      "url": "https://freesound.org/people/D4XX/sounds/658858/",
+      "duration": 0.417
+    },
+    {
+      "index": 3,
+      "file": "shotgun_3.mp3",
+      "id": 523091,
+      "name": "Shotgun Blast 1",
+      "author": "magnuswaker",
+      "url": "https://freesound.org/people/magnuswaker/sounds/523091/",
+      "duration": 1.36
+    }
+  ],
+  "sniper": [
+    {
+      "index": 1,
+      "file": "sniper_1.mp3",
+      "id": 163460,
+      "name": "Sniper Shot",
+      "author": "LeMudCrab",
+      "url": "https://freesound.org/people/LeMudCrab/sounds/163460/",
+      "duration": 0.672
+    },
+    {
+      "index": 2,
+      "file": "sniper_2.mp3",
+      "id": 855608,
+      "name": "Sniper Shot in Field 3 (M2010 Enhanced Sniper Rifle ESR)",
+      "author": "qubodup",
+      "url": "https://freesound.org/people/qubodup/sounds/855608/",
+      "duration": 1.445
+    },
+    {
+      "index": 3,
+      "file": "sniper_3.mp3",
+      "id": 855606,
+      "name": "Sniper Shot in Field 1 (M2010 Enhanced Sniper Rifle ESR)",
+      "author": "qubodup",
+      "url": "https://freesound.org/people/qubodup/sounds/855606/",
+      "duration": 1.42
+    }
+  ],
+  "smg": [
+    {
+      "index": 1,
+      "file": "smg_1.mp3",
+      "id": 344143,
+      "name": "Gunshot_001.wav",
+      "author": "Brokenphono",
+      "url": "https://freesound.org/people/Brokenphono/sounds/344143/",
+      "duration": 0.666
+    },
+    {
+      "index": 2,
+      "file": "smg_2.mp3",
+      "id": 344142,
+      "name": "Gunshot_002.wav",
+      "author": "Brokenphono",
+      "url": "https://freesound.org/people/Brokenphono/sounds/344142/",
+      "duration": 0.569
+    },
+    {
+      "index": 3,
+      "file": "smg_3.mp3",
+      "id": 579531,
+      "name": "PPSh Shooting.wav",
+      "author": "coolabc",
+      "url": "https://freesound.org/people/coolabc/sounds/579531/",
+      "duration": 0.567
+    }
+  ],
+  "lmg": [
+    {
+      "index": 1,
+      "file": "lmg_1.mp3",
+      "id": 371041,
+      "name": "Single Gunshot 3.wav",
+      "author": "morganpurkis",
+      "url": "https://freesound.org/people/morganpurkis/sounds/371041/",
+      "duration": 0.922
+    },
+    {
+      "index": 2,
+      "file": "lmg_2.mp3",
+      "id": 386845,
+      "name": "Single Gunshot 5.2.wav",
+      "author": "morganpurkis",
+      "url": "https://freesound.org/people/morganpurkis/sounds/386845/",
+      "duration": 0.646
+    },
+    {
+      "index": 3,
+      "file": "lmg_3.mp3",
+      "id": 444674,
+      "name": "machinegun.wav",
+      "author": "Tissman",
+      "url": "https://freesound.org/people/Tissman/sounds/444674/",
+      "duration": 0.356
+    }
+  ],
+  "pistol": [
+    {
+      "index": 1,
+      "file": "pistol_1.mp3",
+      "id": 668348,
+      "name": "handgun-one-shot.wav",
+      "author": "DeltaCode",
+      "url": "https://freesound.org/people/DeltaCode/sounds/668348/",
+      "duration": 0.456
+    },
+    {
+      "index": 2,
+      "file": "pistol_2.mp3",
+      "id": 668353,
+      "name": "shotgun-one-shot.wav",
+      "author": "DeltaCode",
+      "url": "https://freesound.org/people/DeltaCode/sounds/668353/",
+      "duration": 0.719
+    },
+    {
+      "index": 3,
+      "file": "pistol_3.mp3",
+      "id": 470198,
+      "name": "9MM, Pop Shot",
+      "author": "AudioWay",
+      "url": "https://freesound.org/people/AudioWay/sounds/470198/",
+      "duration": 0.547
+    }
+  ],
+  "deagle": [
+    {
+      "index": 1,
+      "file": "deagle_1.mp3",
+      "id": 683186,
+      "name": "357 Magnum Revolver Gunshot",
+      "author": "Shark_Anthony",
+      "url": "https://freesound.org/people/Shark_Anthony/sounds/683186/",
+      "duration": 0.902
+    },
+    {
+      "index": 2,
+      "file": "deagle_2.mp3",
+      "id": 330634,
+      "name": "Desert Eagle Gunshot",
+      "author": "elliotlp",
+      "url": "https://freesound.org/people/elliotlp/sounds/330634/",
+      "duration": 0.816
+    },
+    {
+      "index": 3,
+      "file": "deagle_3.mp3",
+      "id": 881368,
+      "name": "A .22LR Revolver being shot once",
+      "author": "serøutōnin--deprivəd",
+      "url": "https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/881368/",
+      "duration": 1.012
+    }
+  ]
+}

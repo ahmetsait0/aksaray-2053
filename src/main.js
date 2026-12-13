@@ -1,18 +1,173 @@
+import * as THREE from 'three';
 import './ui/hud.css';
+import './ui/characterSelect.css';
 import { createGameState } from './core/gameState.js';
 import { createEngine } from './core/engine.js';
 import { createAksarayMap } from './world/aksarayMap.js';
 import { createFpsController } from './player/fpsController.js';
+import { createSoundManager } from './audio/soundManager.js';
+import { WeaponAudioManager } from './audio/WeaponAudioManager.ts';
+import { registerAllWeaponProfiles } from './audio/weaponSoundProfiles.js';
+import { createWeaponEffects } from './weapons/weaponEffects.js';
+import { createNavigation } from './enemies/navigation.js';
+import { createZombieManager } from './enemies/zombieManager.js';
+import { createWaveManager } from './core/waveManager.js';
+import { createWeaponSystem } from './weapons/weaponSystem.js';
 import { createHud } from './ui/hud.js';
+import { createCharacterSelect } from './ui/characterSelect.js';
+import { createSoundPanel } from './ui/soundPanel.js';
 
 const container = document.getElementById('app');
 const gameState = createGameState();
 const engine = createEngine(container);
 const world = createAksarayMap(engine.scene, gameState);
 
-let hud = null;
+const soundManager = createSoundManager();
+const weaponAudio = new WeaponAudioManager(32);
+let weaponAudioReady = false;
+let selectedCharIndex = 0;
+let feedSeq = 1;
 
-const fpsController = createFpsController({
+const listenerPos = new THREE.Vector3();
+const listenerForward = new THREE.Vector3();
+const listenerUp = new THREE.Vector3();
+
+function syncAudioListener(camera) {
+  camera.getWorldPosition(listenerPos);
+  camera.getWorldDirection(listenerForward);
+  listenerUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
+  weaponAudio.updateListener(
+    { x: listenerPos.x, y: listenerPos.y, z: listenerPos.z },
+    { x: listenerForward.x, y: listenerForward.y, z: listenerForward.z },
+    { x: listenerUp.x, y: listenerUp.y, z: listenerUp.z }
+  );
+}
+
+function pushKillFeed(text, accent = 'normal') {
+  feedSeq += 1;
+  const feed = gameState.ui.killFeed;
+  feed.unshift({ id: feedSeq, text, accent, timer: 4.5 });
+  if (feed.length > 5) {
+    feed.length = 5;
+  }
+}
+
+function addScore(points) {
+  gameState.stats.score = (gameState.stats.score || 0) + points;
+}
+
+const weaponEffects = createWeaponEffects(engine.scene, world);
+const navigation = createNavigation(engine.scene);
+
+let fpsController = null;
+let weaponSystem = null;
+let hud = null;
+let charSelect = null;
+let soundPanel = null;
+
+function enterGameOver() {
+  if (gameState.phase === 'gameover') return;
+  gameState.phase = 'gameover';
+  gameState.isLocked = false;
+  soundPanel?.close();
+  if (document.pointerLockElement) {
+    document.exitPointerLock?.();
+  }
+  hud?.showGameOver();
+}
+
+function handlePlayerDamage(amount, shake = 0.18) {
+  if (gameState.phase !== 'playing') return;
+  const p = gameState.player;
+  const dmg = Math.max(0, Math.round(amount));
+  if (dmg <= 0) return;
+
+  const armorAbsorb = Math.min(p.armor, dmg);
+  p.armor = Math.max(0, p.armor - armorAbsorb);
+  const remaining = dmg - armorAbsorb;
+  p.health = Math.max(0, p.health - remaining);
+
+  gameState.ui.damageFlash = 0.82;
+  if (shake > 0) fpsController?.addShake(shake);
+  soundManager.playPlayerDamage();
+
+  if (p.health <= 0) {
+    enterGameOver();
+  }
+}
+
+function handleRecordKill({ weaponName, zombieName, isHeadshot, count = 1, isGrenade = false }) {
+  if (isGrenade) {
+    const base = count * 100;
+    const multiBonus = count >= 2 ? (count - 1) * 75 : 0;
+    addScore(base + multiBonus);
+    if (count >= 2) {
+      gameState.stats.grenadeMultiKills += 1;
+      pushKillFeed(
+        `${weaponName} x${count} ÇOKLU ÖLDÜRME (+${base + multiBonus})`,
+        'bonus'
+      );
+    } else {
+      pushKillFeed(`${weaponName} ✕ ${zombieName} (+${base})`, 'normal');
+    }
+    return;
+  }
+
+  const pts = isHeadshot ? 150 : 100;
+  addScore(pts);
+  const tag = isHeadshot ? 'KAFA' : '✕';
+  pushKillFeed(
+    `${weaponName} [${tag}] ${zombieName} (+${pts})`,
+    isHeadshot ? 'headshot' : 'normal'
+  );
+}
+
+const zombieManager = createZombieManager({
+  scene: engine.scene,
+  world,
+  navigation,
+  gameState,
+  effects: weaponEffects,
+  audio: soundManager,
+  onPlayerDamage: handlePlayerDamage,
+});
+
+const waveManager = createWaveManager({
+  gameState,
+  zombieManager,
+  onWaveStart: (waveNum) => {
+    soundManager.playWaveCue?.(false);
+    if (waveNum > 1) {
+      pushKillFeed(`DALGA ${waveNum} BAŞLADI`, 'bonus');
+    }
+  },
+  onWaveCleared: (waveNum) => {
+    addScore(500);
+    world.resetSupplyStations?.();
+    soundManager.playWaveCue?.(true);
+    pushKillFeed(`DALGA ${waveNum} TEMİZLENDİ (+500 PUAN)`, 'bonus');
+  },
+});
+
+function handleInteract() {
+  if (gameState.phase !== 'playing' || !gameState.isLocked) return;
+  world.interact?.(engine.camera, gameState.player.position, {
+    onRefillAmmo: () => {
+      weaponSystem.refillAmmoAndGrenades();
+      soundManager.playSupplyPickup();
+      pushKillFeed('İKMAL: Mühimmat & Bomba Dolduruldu', 'supply');
+    },
+    onRefillHealth: () => {
+      const p = gameState.player;
+      p.health = Math.min(100, p.health + 50);
+      p.armor = Math.min(p.maxArmor || 50, p.armor + 25);
+      soundManager.playSupplyPickup();
+      pushKillFeed('İKMAL: +50 HP / +25 AP Yenilendi', 'supply');
+    },
+  });
+}
+
+fpsController = createFpsController({
   camera: engine.camera,
   domElement: engine.renderer.domElement,
   gameState,
@@ -20,32 +175,191 @@ const fpsController = createFpsController({
   onLockChange: (locked) => {
     hud?.setLocked(locked);
   },
+  onInteract: handleInteract,
 });
+
+weaponSystem = createWeaponSystem({
+  scene: engine.scene,
+  world,
+  camera: engine.camera,
+  domElement: engine.renderer.domElement,
+  gameState,
+  fpsController,
+  engine,
+  audio: soundManager,
+  weaponAudio,
+  effects: weaponEffects,
+  zombieManager,
+  onPlayerDamage: handlePlayerDamage,
+  onRecordKill: handleRecordKill,
+});
+
+function setMasterVolume(vol) {
+  const clamped = Math.max(0, Math.min(1, Number(vol) || 0));
+  gameState.settings.volume = clamped;
+  soundManager.setMasterVolume(clamped);
+  weaponAudio.setMasterVolume(clamped);
+  soundPanel?.syncVolumeUI();
+  hud?.syncSettingsUI();
+}
+
+function setSensitivity(val) {
+  gameState.settings.sensitivity = Math.max(0.3, Math.min(2.2, Number(val) || 1));
+}
+
+soundPanel = createSoundPanel({
+  soundManager,
+  weaponAudio,
+  gameState,
+  onVolumeChange: setMasterVolume,
+});
+
+function returnToCharacterSelect() {
+  if (document.pointerLockElement) {
+    document.exitPointerLock?.();
+  }
+  soundPanel.close();
+  zombieManager.clear();
+  weaponSystem.resetAllEffects();
+  world.resetWorld?.();
+  gameState.ui.killFeed.length = 0;
+  gameState.ui.damageFlash = 0;
+  gameState.ui.hitmarker = null;
+  gameState.ui.headshotBanner = null;
+  gameState.phase = 'menu';
+  gameState.isLocked = false;
+  hud?.hideGameOver();
+  hud?.setMenuMode(true);
+  charSelect?.setVisible(true);
+}
+
+function startMatch(charIndex) {
+  selectedCharIndex = charIndex;
+  soundManager.unlock();
+  soundManager.setMasterVolume(gameState.settings.volume);
+  weaponAudio.setMasterVolume(gameState.settings.volume);
+
+  if (!weaponAudioReady) {
+    weaponAudioReady = true;
+    weaponAudio
+      .init()
+      .then(() => {
+        weaponAudio.setMasterVolume(gameState.settings.volume);
+        return registerAllWeaponProfiles(weaponAudio);
+      })
+      .catch(() => {});
+  }
+
+  soundPanel.close();
+  zombieManager.clear();
+  weaponSystem.resetAllEffects();
+  weaponSystem.selectCharacter(charIndex);
+  fpsController.resetToSpawn();
+  world.resetWorld?.();
+
+  gameState.stats.kills = 0;
+  gameState.stats.headshots = 0;
+  gameState.stats.score = 0;
+  gameState.stats.grenadeMultiKills = 0;
+  gameState.ui.killFeed.length = 0;
+  gameState.ui.damageFlash = 0;
+  gameState.ui.hitmarker = null;
+  gameState.ui.headshotBanner = null;
+  gameState.ui.killPulseTimer = 0;
+
+  gameState.phase = 'playing';
+  waveManager.startMatch();
+
+  charSelect.setVisible(false);
+  hud.hideGameOver();
+  hud.setMenuMode(false);
+  fpsController.lock();
+}
 
 hud = createHud({
   gameState,
   onRequestLock: () => fpsController.lock(),
+  onReturnToMenu: returnToCharacterSelect,
+  onOpenSoundPanel: () => soundPanel.open(),
+  onRestart: () => startMatch(selectedCharIndex),
+  onVolumeChange: setMasterVolume,
+  onSensitivityChange: setSensitivity,
 });
 
-// Tıklanabilir sahne üzerinden de kilitlemeyi destekle
+window.addEventListener('keydown', (e) => {
+  if (gameState.phase !== 'playing') return;
+  if (e.code === 'KeyM' && !e.repeat) {
+    e.preventDefault();
+    soundPanel.toggle();
+  } else if (e.code === 'KeyB' && !e.repeat && gameState.isLocked) {
+    navigation.toggleDebug();
+  } else if (e.code === 'Escape' && soundPanel.isOpen()) {
+    soundPanel.close();
+  }
+});
+
+charSelect = createCharacterSelect({
+  onStartSolo: (charIndex) => startMatch(charIndex),
+});
+
+// Tüm sahne, gölge ve ışık shader'larını açılışta önceden derle (ilk ateş/fener/bomba takılmasını önler)
+engine.precompile();
+hud.setMenuMode(true);
+
 engine.renderer.domElement.addEventListener('click', () => {
-  if (!gameState.isLocked) {
+  if (gameState.phase === 'playing' && !gameState.isLocked && !soundPanel.isOpen()) {
     fpsController.lock();
   }
 });
 
 let lastTime = performance.now();
+let menuOrbitAngle = 0.7;
 
 function animate(now) {
+  requestAnimationFrame(animate);
   const dt = Math.max(0.001, (now - lastTime) / 1000);
   lastTime = now;
 
-  fpsController.update(dt);
-  world.update?.(dt);
-  hud.update(dt);
-  engine.render();
+  if (gameState.phase === 'menu') {
+    menuOrbitAngle += dt * 0.11;
+    engine.camera.fov = 62;
+    engine.camera.updateProjectionMatrix();
+    engine.camera.position.set(
+      Math.cos(menuOrbitAngle) * 35,
+      14.5,
+      Math.sin(menuOrbitAngle) * 35
+    );
+    engine.camera.lookAt(0, 3.2, 0);
+    charSelect.update(dt);
+    world.update?.(dt);
+  } else if (gameState.phase === 'playing' && gameState.isLocked) {
+    if (gameState.ui.damageFlash > 0) {
+      gameState.ui.damageFlash = Math.max(0, gameState.ui.damageFlash - dt * 2.2);
+    }
+    const feed = gameState.ui.killFeed;
+    for (let i = feed.length - 1; i >= 0; i -= 1) {
+      feed[i].timer -= dt;
+      if (feed[i].timer <= 0) {
+        feed.splice(i, 1);
+      }
+    }
 
-  requestAnimationFrame(animate);
+    fpsController.update(dt);
+    waveManager.update(dt);
+    weaponEffects.update(dt);
+    weaponSystem.update(dt);
+    zombieManager.update(dt);
+    navigation.updateDebug(gameState.world.hatchOpen);
+    world.update?.(dt);
+    syncAudioListener(engine.camera);
+    soundManager.updateEnvironment(gameState.player.position.y);
+    hud.update(dt);
+  } else {
+    // ESC Duraklatma veya Game Over ekranında simülasyonu tamamen dondur
+    hud.update(dt);
+  }
+
+  engine.render();
 }
 
 requestAnimationFrame(animate);

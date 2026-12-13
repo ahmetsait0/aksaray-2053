@@ -46,3 +46,4 @@ Bu dosya, Google Antigravity ajanlarının proje boyunca tutarlı, hatasız ve d
 3. **Çalışan Özellikleri Bozma:** Yeni bir özellik eklerken mevcut çalışan sistemleri (FPS kontrolleri, fener, çarpışmalar vb.) test et ve bozmadığından emin ol.
 4. **Sadece İstenen Adımı Yap:** Kullanıcı Faz 1.1 isterken Faz 2'deki zombileri eklemeye çalışma; her adımı temiz, eksiksiz ve test edilebilir şekilde teslim et.
 5. **Doğrulama:** Her değişiklikten sonra geliştirme sunucusunun hatasız derlendiğini kontrol et ve kullanıcıya tarayıcıda tam olarak neyi test etmesi gerektiğini madde madde söyle.
+6. **Otomatik GitHub Kaydı:** Her ara faz düzenlemesi doğrulandıktan sonra değişiklikleri anlamlı Türkçe commit mesajıyla `origin` (`https://github.com/ahmetsait0/aksaray-2053.git`) deposuna commit ve push et (`.env` ve gizli anahtarları asla ekleme).

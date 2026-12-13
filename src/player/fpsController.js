@@ -32,10 +32,16 @@ export function createFpsController({
   gameState,
   world,
   onLockChange,
+  onInteract,
 }) {
   const keys = new Set();
   let ctrlHeld = false;
   let crouchToggled = false;
+  let shakeIntensity = 0;
+  let baseFov = BASE_FOV;
+  let fovPunch = 0;
+  let recoilRecoverPitch = 0;
+  let recoilRecoverYaw = 0;
 
   // Taktik fener (SpotLight) kameraya bağlı çocuk nesne olarak eklenir
   const flashlight = new THREE.SpotLight(
@@ -49,11 +55,12 @@ export function createFpsController({
   flashlight.position.set(0.2, -0.16, -0.1);
   flashlight.target.position.set(0, -0.05, -12);
   flashlight.castShadow = true;
-  flashlight.shadow.mapSize.set(1024, 1024);
+  flashlight.shadow.mapSize.set(512, 512);
   flashlight.shadow.camera.near = 0.2;
   flashlight.shadow.camera.far = 58;
   flashlight.shadow.bias = -0.0005;
-  flashlight.visible = gameState.player.flashlightOn;
+  flashlight.visible = true;
+  flashlight.intensity = gameState.player.flashlightOn ? 55 : 0;
   camera.add(flashlight);
   camera.add(flashlight.target);
 
@@ -89,21 +96,25 @@ export function createFpsController({
   }
 
   function handleMouseMove(e) {
-    if (!gameState.isLocked) return;
+    if (gameState.phase !== 'playing' || !gameState.isLocked) return;
     // Windows Chromium pointer-lock ani sıçramalarını filtrele
     if (Math.abs(e.movementX) > 200 || Math.abs(e.movementY) > 200) return;
 
     const p = gameState.player;
-    p.yaw -= e.movementX * MOUSE_SENSITIVITY;
+    const sens =
+      MOUSE_SENSITIVITY *
+      (gameState.settings?.sensitivity ?? 1.0) *
+      (p.adsSensitivityMult ?? 1);
+    p.yaw -= e.movementX * sens;
     p.pitch = clamp(
-      p.pitch - e.movementY * MOUSE_SENSITIVITY,
+      p.pitch - e.movementY * sens,
       -MAX_PITCH,
       MAX_PITCH
     );
   }
 
   function handleKeyDown(e) {
-    if (!gameState.isLocked) return;
+    if (gameState.phase !== 'playing' || !gameState.isLocked) return;
 
     if (
       e.code === 'Space' ||
@@ -137,12 +148,16 @@ export function createFpsController({
     }
 
     if (e.code === 'KeyF' && !e.repeat) {
-      world.interact?.(camera, gameState.player.position);
+      if (onInteract) {
+        onInteract();
+      } else {
+        world.interact?.(camera, gameState.player.position);
+      }
     }
 
     if (e.code === 'KeyT' && !e.repeat) {
       gameState.player.flashlightOn = !gameState.player.flashlightOn;
-      flashlight.visible = gameState.player.flashlightOn;
+      flashlight.intensity = gameState.player.flashlightOn ? 55 : 0;
     }
   }
 
@@ -259,10 +274,19 @@ export function createFpsController({
     }
   }
 
-  function syncCamera() {
+  function syncCamera(dt = 0) {
     const p = gameState.player;
     camera.position.set(p.position.x, p.position.y + p.eyeHeight, p.position.z);
-    camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ');
+    let shakePitch = 0;
+    let shakeYaw = 0;
+    let shakeRoll = 0;
+    if (shakeIntensity > 0.001) {
+      shakePitch = (Math.random() - 0.5) * shakeIntensity * 0.12;
+      shakeYaw = (Math.random() - 0.5) * shakeIntensity * 0.12;
+      shakeRoll = (Math.random() - 0.5) * shakeIntensity * 0.18;
+      shakeIntensity = Math.max(0, shakeIntensity - dt * 1.4);
+    }
+    camera.rotation.set(p.pitch + shakePitch, p.yaw + shakeYaw, shakeRoll, 'YXZ');
   }
 
   function update(rawDt) {
@@ -301,7 +325,8 @@ export function createFpsController({
 
     const wantsCrouch = ctrlHeld || crouchToggled;
     const isCrouching = wantsCrouch || !canStand;
-    const isSprinting = shiftHeld && !isCrouching && inputLen > 0;
+    const isAiming = Boolean(p.weapon?.isAiming);
+    const isSprinting = shiftHeld && !isCrouching && !isAiming && inputLen > 0;
 
     p.isCrouching = isCrouching;
     p.isSprinting = isSprinting;
@@ -309,15 +334,34 @@ export function createFpsController({
     const targetEye = isCrouching ? CROUCHING_EYE : STANDING_EYE;
     p.eyeHeight += (targetEye - p.eyeHeight) * (1 - Math.exp(-12 * dt));
 
-    const targetFov = isSprinting
-      ? SPRINT_FOV
-      : isCrouching
-        ? CROUCH_FOV
-        : BASE_FOV;
-    const prevFov = camera.fov;
-    camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-8 * dt));
-    if (Math.abs(camera.fov - prevFov) > 0.01) {
+    const targetFov =
+      isAiming && p.adsFovTarget
+        ? p.adsFovTarget
+        : isSprinting
+          ? SPRINT_FOV
+          : isCrouching
+            ? CROUCH_FOV
+            : BASE_FOV;
+    const fovSpeed = isAiming ? (p.weapon?.adsSpeed ?? 12) : 8;
+    baseFov += (targetFov - baseFov) * (1 - Math.exp(-fovSpeed * dt));
+    fovPunch *= Math.exp(-26 * dt);
+    if (Math.abs(fovPunch) < 0.01) fovPunch = 0;
+
+    const nextFov = clamp(baseFov + fovPunch, 18, 92);
+    if (Math.abs(camera.fov - nextFov) > 0.01) {
+      camera.fov = nextFov;
       camera.updateProjectionMatrix();
+    }
+
+    // Yumuşak kamera geri tepme toparlaması
+    if (Math.abs(recoilRecoverPitch) > 0.0001 || Math.abs(recoilRecoverYaw) > 0.0001) {
+      const recoverFrac = 1 - Math.exp(-10 * dt);
+      const dp = recoilRecoverPitch * recoverFrac;
+      const dy = recoilRecoverYaw * recoverFrac;
+      p.pitch = clamp(p.pitch - dp, -MAX_PITCH, MAX_PITCH);
+      p.yaw -= dy;
+      recoilRecoverPitch -= dp;
+      recoilRecoverYaw -= dy;
     }
 
     const ladder = world.ladder;
@@ -388,11 +432,14 @@ export function createFpsController({
         p.velocity.z = 0;
       }
     } else {
-      const targetSpeed = isCrouching
-        ? CROUCH_SPEED
-        : isSprinting
-          ? SPRINT_SPEED
-          : WALK_SPEED;
+      const weaponMult = p.weaponSpeedMult ?? 1;
+      const baseSpeed =
+        (isCrouching
+          ? CROUCH_SPEED
+          : isSprinting
+            ? SPRINT_SPEED * (p.sprintMultiplier ?? 1)
+            : WALK_SPEED) * weaponMult;
+      const targetSpeed = isAiming ? baseSpeed * 0.7 : baseSpeed;
 
       const sinYaw = Math.sin(p.yaw);
       const cosYaw = Math.cos(p.yaw);
@@ -418,7 +465,7 @@ export function createFpsController({
     gameState.ui.interactPrompt =
       world.getInteractPrompt?.(camera, p.position) ?? null;
 
-    syncCamera();
+    syncCamera(dt);
   }
 
   document.addEventListener('pointerlockchange', handlePointerLockChange);
@@ -439,9 +486,56 @@ export function createFpsController({
     window.removeEventListener('blur', clearInputs);
   }
 
+  function addRecoil(pitchKick, yawKick) {
+    const p = gameState.player;
+    p.pitch = clamp(p.pitch + pitchKick, -MAX_PITCH, MAX_PITCH);
+    p.yaw += yawKick;
+    recoilRecoverPitch += pitchKick * 0.45;
+    recoilRecoverYaw += yawKick * 0.45;
+  }
+
+  function addFovPunch(deltaFov) {
+    fovPunch = clamp(fovPunch + deltaFov, -5.5, 4.5);
+  }
+
+  function addShake(amount) {
+    shakeIntensity = Math.min(0.6, Math.max(shakeIntensity, amount));
+  }
+
+  function resetToSpawn() {
+    const p = gameState.player;
+    p.position.x = -11.5;
+    p.position.y = 0;
+    p.position.z = 7.5;
+    p.velocity.x = 0;
+    p.velocity.y = 0;
+    p.velocity.z = 0;
+    p.yaw = -1.0;
+    p.pitch = 0;
+    p.eyeHeight = STANDING_EYE;
+    p.isGrounded = true;
+    p.isCrouching = false;
+    p.isSprinting = false;
+    p.isOnLadder = false;
+    p.flashlightOn = false;
+    flashlight.intensity = 0;
+    crouchToggled = false;
+    shakeIntensity = 0;
+    baseFov = BASE_FOV;
+    fovPunch = 0;
+    recoilRecoverPitch = 0;
+    recoilRecoverYaw = 0;
+    clearInputs();
+    syncCamera(0);
+  }
+
   return {
     lock,
     update,
+    addRecoil,
+    addFovPunch,
+    addShake,
+    resetToSpawn,
     dispose,
   };
 }

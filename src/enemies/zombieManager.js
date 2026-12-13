@@ -1,0 +1,772 @@
+import * as THREE from 'three';
+import { ZOMBIE_TYPES } from '../data/zombies.js';
+import { SPAWN_POINTS } from './navigation.js';
+import { createZombieAssetPool, buildZombieModel } from './zombieModels.js';
+
+function clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v));
+}
+
+function pickWeightedType(typeWeights) {
+  const r = Math.random();
+  let acc = 0;
+  for (const [typeId, w] of Object.entries(typeWeights)) {
+    acc += w;
+    if (r <= acc) return typeId;
+  }
+  return 'walker';
+}
+
+function pickWeightedSpawn() {
+  const total = SPAWN_POINTS.reduce((sum, s) => sum + s.weight, 0);
+  let r = Math.random() * total;
+  for (const sp of SPAWN_POINTS) {
+    r -= sp.weight;
+    if (r <= 0) return sp;
+  }
+  return SPAWN_POINTS[0];
+}
+
+/**
+ * Aksaray rota düğüm ağını kullanan zombi yapay zekâsı:
+ * 5 gerçek doğma noktası, A* yol bulma, açık bakım şaftı sızması, ayrışma ve 3sn sıkışma kurtarıcısı.
+ */
+export function createZombieManager({
+  scene,
+  world,
+  navigation,
+  gameState,
+  effects,
+  audio,
+  onPlayerDamage,
+}) {
+  const pool = createZombieAssetPool();
+  const recycledModels = { walker: [], runner: [], armored: [] };
+
+  const zombieGroup = new THREE.Group();
+  scene.add(zombieGroup);
+
+  const corpseGroup = new THREE.Group();
+  corpseGroup.userData.ignoreRaycast = true;
+  scene.add(corpseGroup);
+
+  const zombies = new Map();
+  const dyingZombies = [];
+  let nextId = 1;
+
+  function acquireZombieModel(typeDef, zombieId) {
+    const bucket = recycledModels[typeDef.id];
+    if (bucket && bucket.length > 0) {
+      const model = bucket.pop();
+      model.root.rotation.set(0, 0, 0);
+      model.leftLegPivot.rotation.set(0, 0, 0);
+      model.rightLegPivot.rotation.set(0, 0, 0);
+      model.leftArmPivot.rotation.set(0, 0, 0);
+      model.rightArmPivot.rotation.set(0, 0, 0);
+      model.torsoPivot.rotation.set(typeDef.hunch || 0, 0, 0);
+      model.headPivot.rotation.set(0, 0, 0);
+      for (const mesh of model.flashMeshes) {
+        mesh.material = mesh.userData.baseMaterial;
+      }
+      model.root.traverse((child) => {
+        if (child.isMesh && child.userData.hitZone) {
+          child.userData.zombieId = zombieId;
+        }
+      });
+      return model;
+    }
+    return buildZombieModel(typeDef, zombieId, pool);
+  }
+
+  function recycleZombieModel(typeId, model) {
+    const bucket = recycledModels[typeId];
+    if (bucket && bucket.length < 32) {
+      for (const mesh of model.flashMeshes) {
+        mesh.material = mesh.userData.baseMaterial;
+      }
+      bucket.push(model);
+    }
+  }
+
+  function spawnZombie(typeId, x, z, hintY = 0) {
+    const typeDef = ZOMBIE_TYPES[typeId] || ZOMBIE_TYPES.walker;
+    const id = `z_${nextId}`;
+    nextId += 1;
+
+    const y = world.groundHeightAt(x, z, hintY);
+    const model = acquireZombieModel(typeDef, id);
+    model.root.rotation.order = 'YXZ';
+    model.root.position.set(x, y, z);
+    zombieGroup.add(model.root);
+
+    const zombie = {
+      id,
+      type: typeDef,
+      hp: typeDef.maxHp,
+      maxHp: typeDef.maxHp,
+      pos: model.root.position,
+      yaw: Math.random() * Math.PI * 2,
+      walkPhase: Math.random() * Math.PI * 2,
+      knockbackVel: new THREE.Vector3(),
+      hitFlashTimer: 0,
+      flinchTimer: 0,
+      flinchPitch: 0,
+      flinchRoll: 0,
+      headSnapTimer: 0,
+      slowTimer: 0,
+      attackTimer: 0.4,
+      attackAnimTimer: 0,
+      path: [],
+      pathIndex: 0,
+      repathTimer: Math.random() * 0.25,
+      lastHatchState: Boolean(gameState.world.hatchOpen),
+      stuckAnchor: new THREE.Vector3(x, y, z),
+      stuckTimer: 0,
+      model,
+    };
+
+    zombies.set(id, zombie);
+    return zombie;
+  }
+
+  function spawnAtSpawnPoint(sp, forcedTypeId = null) {
+    const node = navigation.getNode(sp.nodeId);
+    if (!node) return null;
+    const jx = node.x + (Math.random() - 0.5) * 1.4;
+    const jz = node.z + (Math.random() - 0.5) * 1.4;
+    const typeId = forcedTypeId || pickWeightedType(sp.typeWeights);
+    return spawnZombie(typeId, jx, jz, node.y);
+  }
+
+  function pickSpawnForType(typeId) {
+    if (typeId === 'runner') {
+      const total = SPAWN_POINTS.reduce(
+        (sum, s) => sum + (s.id.startsWith('underpass') ? s.weight * 2.1 : s.weight),
+        0
+      );
+      let r = Math.random() * total;
+      for (const sp of SPAWN_POINTS) {
+        r -= sp.id.startsWith('underpass') ? sp.weight * 2.1 : sp.weight;
+        if (r <= 0) return sp;
+      }
+    }
+    return pickWeightedSpawn();
+  }
+
+  function spawnFromWave(typeId = 'walker') {
+    const sp = pickSpawnForType(typeId);
+    const z = spawnAtSpawnPoint(sp, typeId);
+    gameState.world.activeZombies = zombies.size;
+    return z;
+  }
+
+  function spawnWaveSquad(count = 5) {
+    for (let i = 0; i < count; i += 1) {
+      const sp = pickWeightedSpawn();
+      spawnAtSpawnPoint(sp);
+    }
+    gameState.world.activeZombies = zombies.size;
+  }
+
+  function resetAndSpawnInitial() {
+    clear();
+    // 5 bölgenin tamamından dengeli başlangıç grubu (10 zombi)
+    for (const sp of SPAWN_POINTS) {
+      spawnAtSpawnPoint(sp);
+    }
+    spawnWaveSquad(3);
+    gameState.world.activeZombies = zombies.size;
+  }
+
+  function setFlashState(z, active) {
+    for (const mesh of z.model.flashMeshes) {
+      mesh.material = active ? pool.hitFlashMat : mesh.userData.baseMaterial;
+    }
+  }
+
+  function getLocalHitProjection(yaw, dir) {
+    if (!dir) return { localFwd: -1, localRight: 0 };
+    const len = Math.hypot(dir.x, dir.z) || 1;
+    const dx = dir.x / len;
+    const dz = dir.z / len;
+    const fwdX = Math.sin(yaw);
+    const fwdZ = Math.cos(yaw);
+    const rightX = Math.cos(yaw);
+    const rightZ = -Math.sin(yaw);
+    return {
+      localFwd: dx * fwdX + dz * fwdZ,
+      localRight: dx * rightX + dz * rightZ,
+    };
+  }
+
+  function damageZombie(
+    zombieId,
+    rawDamage,
+    {
+      isHeadshot = false,
+      hitPoint = null,
+      hitNormal = null,
+      knockbackDir = null,
+      knockbackForce = 2.6,
+      isExplosion = false,
+    } = {}
+  ) {
+    const z = zombies.get(zombieId);
+    if (!z) {
+      return { hit: false, isHeadshot: false, isArmorHit: false, killed: false, damage: 0 };
+    }
+
+    const isArmorHit = Boolean(
+      (z.type.hasVest && !isHeadshot) || (z.type.hasHelmet && isHeadshot)
+    );
+    const finalDamage = isHeadshot
+      ? Math.round(rawDamage * z.type.headshotMult)
+      : Math.round(rawDamage);
+    z.hp = Math.max(0, z.hp - finalDamage);
+
+    if (hitPoint && hitNormal) {
+      if (isArmorHit) {
+        effects.spawnArmorSpark?.(hitPoint, hitNormal);
+      }
+      if (!isArmorHit || isHeadshot) {
+        effects.spawnBloodImpact(hitPoint, hitNormal, knockbackDir, isHeadshot);
+      }
+    }
+
+    z.hitFlashTimer = 0.095;
+    setFlashState(z, true);
+    z.flinchTimer = isHeadshot ? 0.24 : 0.18;
+    z.slowTimer = 0.15;
+    if (isHeadshot) z.headSnapTimer = 0.26;
+
+    const { localFwd, localRight } = getLocalHitProjection(z.yaw, knockbackDir);
+    z.flinchPitch = localFwd * (isHeadshot ? 0.44 : 0.34);
+    z.flinchRoll = -localRight * 0.26;
+
+    if (knockbackDir && z.pos.y > -5.1 && z.pos.y < -0.2) {
+      // Şaft tırmanışında duvar içine itme olmasın
+    } else if (knockbackDir) {
+      const kbScale = z.type.id === 'armored' ? 0.55 : 1.0;
+      const flatDir = new THREE.Vector3(knockbackDir.x, 0, knockbackDir.z);
+      if (flatDir.lengthSq() > 0.0001) flatDir.normalize();
+      z.knockbackVel.x += flatDir.x * knockbackForce * kbScale;
+      z.knockbackVel.z += flatDir.z * knockbackForce * kbScale;
+    }
+
+    let killed = false;
+    if (z.hp <= 0) {
+      killed = true;
+      zombies.delete(zombieId);
+      setFlashState(z, false);
+
+      zombieGroup.remove(z.model.root);
+      corpseGroup.add(z.model.root);
+
+      const fallDir = knockbackDir
+        ? new THREE.Vector3(knockbackDir.x, 0, knockbackDir.z).normalize()
+        : new THREE.Vector3(-Math.sin(z.yaw), 0, -Math.cos(z.yaw));
+
+      const proj = getLocalHitProjection(z.yaw, fallDir);
+      const projLen = Math.hypot(proj.localFwd, proj.localRight) || 1;
+      const targetRotX = (proj.localFwd / projLen) * (Math.PI / 2);
+      const targetRotZ = -(proj.localRight / projLen) * (Math.PI / 2);
+
+      const deathPush = isExplosion
+        ? Math.max(5.0, knockbackForce * 0.9)
+        : Math.max(1.8, knockbackForce * 0.72);
+      const deathVel = fallDir.clone().multiplyScalar(deathPush);
+      deathVel.y = isExplosion ? 4.8 : Math.min(2.8, knockbackForce * 0.26);
+
+      dyingZombies.push({
+        typeId: z.type.id,
+        model: z.model,
+        pos: z.pos,
+        targetRotX,
+        targetRotZ,
+        deathVel,
+        age: 0,
+        maxAge: 2.4,
+      });
+
+      audio.playZombieDeath(z.type.id);
+      gameState.stats.kills += 1;
+      if (isHeadshot) gameState.stats.headshots = (gameState.stats.headshots || 0) + 1;
+    }
+
+    gameState.world.activeZombies = zombies.size;
+    return {
+      hit: true,
+      isHeadshot,
+      isArmorHit,
+      killed,
+      damage: finalDamage,
+      zombieName: z.type.name,
+    };
+  }
+
+  function applyExplosionDamage(origin, radius, maxDamage) {
+    let hitCount = 0;
+    let killCount = 0;
+    const snapshot = [...zombies.values()];
+
+    for (const z of snapshot) {
+      const center = new THREE.Vector3(z.pos.x, z.pos.y + 0.9, z.pos.z);
+      const dist = origin.distanceTo(center);
+      if (dist > radius) continue;
+
+      const falloff = 1 - (dist / radius) * 0.72;
+      const dmg = Math.round(maxDamage * falloff);
+      const dir = center.clone().sub(origin);
+      dir.y = 0;
+      if (dir.lengthSq() < 0.001) dir.set(0, 0, 1);
+      dir.normalize();
+
+      const res = damageZombie(z.id, dmg, {
+        isHeadshot: false,
+        hitPoint: center,
+        hitNormal: dir,
+        knockbackDir: dir,
+        knockbackForce: 10.5 * falloff,
+        isExplosion: true,
+      });
+      if (res.hit) hitCount += 1;
+      if (res.killed) killCount += 1;
+    }
+
+    return { hitCount, killCount };
+  }
+
+  function resolveHorizontalCollision(z, dx, dz) {
+    const r = z.type.radius;
+    const spanBottom = z.pos.y + 0.16;
+    const spanTop = z.pos.y + 1.68;
+
+    z.pos.x += dx;
+    for (const c of world.colliders) {
+      if (spanTop <= c.minY || spanBottom >= c.maxY) continue;
+      if (
+        z.pos.x + r > c.minX &&
+        z.pos.x - r < c.maxX &&
+        z.pos.z + r > c.minZ &&
+        z.pos.z - r < c.maxZ
+      ) {
+        if (dx > 0.0001) {
+          z.pos.x = c.minX - r;
+        } else if (dx < -0.0001) {
+          z.pos.x = c.maxX + r;
+        } else {
+          const toLeft = Math.abs(z.pos.x - (c.minX - r));
+          const toRight = Math.abs(z.pos.x - (c.maxX + r));
+          z.pos.x = toLeft < toRight ? c.minX - r : c.maxX + r;
+        }
+      }
+    }
+
+    z.pos.z += dz;
+    for (const c of world.colliders) {
+      if (spanTop <= c.minY || spanBottom >= c.maxY) continue;
+      if (
+        z.pos.x + r > c.minX &&
+        z.pos.x - r < c.maxX &&
+        z.pos.z + r > c.minZ &&
+        z.pos.z - r < c.maxZ
+      ) {
+        if (dz > 0.0001) {
+          z.pos.z = c.minZ - r;
+        } else if (dz < -0.0001) {
+          z.pos.z = c.maxZ + r;
+        } else {
+          const toBack = Math.abs(z.pos.z - (c.minZ - r));
+          const toFront = Math.abs(z.pos.z - (c.maxZ + r));
+          z.pos.z = toBack < toFront ? c.minZ - r : c.maxZ + r;
+        }
+      }
+    }
+
+    const b = world.bounds;
+    z.pos.x = clamp(z.pos.x, b.minX + r, b.maxX - r);
+    z.pos.z = clamp(z.pos.z, b.minZ + r, b.maxZ - r);
+  }
+
+  function hasDirectPathXZ(ax, az, bx, bz, y, radius = 0.35) {
+    const spanBottom = y + 0.25;
+    const spanTop = y + 1.65;
+    const minX = Math.min(ax, bx) - radius;
+    const maxX = Math.max(ax, bx) + radius;
+    const minZ = Math.min(az, bz) - radius;
+    const maxZ = Math.max(az, bz) + radius;
+
+    for (const c of world.colliders) {
+      if (spanTop <= c.minY || spanBottom >= c.maxY) continue;
+      if (maxX <= c.minX || minX >= c.maxX || maxZ <= c.minZ || minZ >= c.maxZ) continue;
+      // 4 ara örnek nokta kontrolü
+      for (const t of [0.2, 0.4, 0.6, 0.8]) {
+        const sx = ax + (bx - ax) * t;
+        const sz = az + (bz - az) * t;
+        if (
+          sx + radius > c.minX &&
+          sx - radius < c.maxX &&
+          sz + radius > c.minZ &&
+          sz - radius < c.maxZ
+        ) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  function applyPlayerMeleeDamage(amount) {
+    if (onPlayerDamage) {
+      onPlayerDamage(amount, 0.18);
+      return;
+    }
+    const p = gameState.player;
+    const armorAbsorb = Math.min(p.armor, amount);
+    p.armor = Math.max(0, p.armor - armorAbsorb);
+    const remaining = amount - armorAbsorb;
+    p.health = Math.max(0, p.health - remaining);
+  }
+
+  const TIGHT_CORNER_NODES = new Set([
+    'k_door_w_out',
+    'k_door_w_in',
+    'k_door_n_out',
+    'k_door_n_in',
+    't_service',
+    'shaft_bot',
+    'shaft_top',
+    'k_stair_entry',
+    'k_stair_bot',
+  ]);
+
+  function updatePathForZombie(z, pPos, hatchOpen) {
+    const path = navigation.findPath(z.pos, pPos, hatchOpen);
+    z.path = path;
+    z.pathIndex = 0;
+
+    if (path.length > 1) {
+      const n0 = navigation.getNode(path[0]);
+      const n1 = navigation.getNode(path[1]);
+      if (n0 && n1) {
+        const dist0XZ = Math.hypot(n0.x - z.pos.x, n0.z - z.pos.z);
+        const dy0 = Math.abs(n0.y - z.pos.y);
+        const ex = n1.x - n0.x;
+        const ez = n1.z - n0.z;
+        const edgeLenSq = ex * ex + ez * ez;
+
+        if (edgeLenSq < 0.25) {
+          // Dikey bakım şaftı: zombi şaft ağzındaysa veya zaten iniş/çıkış yönündeyse hedefi n1 yap
+          const minY = Math.min(n0.y, n1.y);
+          const maxY = Math.max(n0.y, n1.y);
+          const betweenVertically = z.pos.y >= minY - 0.3 && z.pos.y <= maxY + 0.3;
+          if (dy0 < 0.9 || betweenVertically || Math.abs(n1.y - z.pos.y) < dy0) {
+            z.pathIndex = 1;
+          }
+        } else {
+          // Zombi n0 -> n1 çizgisi üzerinde ilerlemeye başladıysa (rampalar dahil) asla geri n0'a dönmesin
+          const t = ((z.pos.x - n0.x) * ex + (z.pos.z - n0.z) * ez) / edgeLenSq;
+          const projX = n0.x + t * ex;
+          const projZ = n0.z + t * ez;
+          const perpDist = Math.hypot(z.pos.x - projX, z.pos.z - projZ);
+          const movingForwardOnEdge = t > 0.01 && perpDist < 4.5 && Math.abs(n1.y - z.pos.y) < 4.5;
+
+          const isTightCorner = TIGHT_CORNER_NODES.has(path[0]);
+          const skipRadius = isTightCorner ? 0.62 : 1.08;
+          if ((dist0XZ < skipRadius && dy0 < 1.2) || (!isTightCorner && movingForwardOnEdge)) {
+            z.pathIndex = 1;
+          }
+        }
+      }
+    }
+
+    z.repathTimer = 1.2 + Math.random() * 0.45;
+    z.lastHatchState = hatchOpen;
+  }
+
+  function update(rawDt) {
+    const dt = Math.min(rawDt, 0.05);
+
+    if (gameState.phase === 'playing') {
+      const pPos = gameState.player.position;
+      const hatchOpen = Boolean(gameState.world.hatchOpen);
+      const list = [...zombies.values()];
+
+      for (let i = 0; i < list.length; i += 1) {
+        const z = list[i];
+
+        if (z.hitFlashTimer > 0) {
+          z.hitFlashTimer -= dt;
+          if (z.hitFlashTimer <= 0) setFlashState(z, false);
+        }
+        z.flinchTimer = Math.max(0, z.flinchTimer - dt);
+        z.headSnapTimer = Math.max(0, z.headSnapTimer - dt);
+        z.slowTimer = Math.max(0, z.slowTimer - dt);
+        z.attackTimer = Math.max(0, z.attackTimer - dt);
+        z.attackAnimTimer = Math.max(0, z.attackAnimTimer - dt);
+
+        z.repathTimer -= dt;
+        if (z.repathTimer <= 0 || z.lastHatchState !== hatchOpen || z.path.length === 0) {
+          updatePathForZombie(z, pPos, hatchOpen);
+        }
+
+        const toPlayerX = pPos.x - z.pos.x;
+        const toPlayerZ = pPos.z - z.pos.z;
+        const distPlayerXZ = Math.hypot(toPlayerX, toPlayerZ);
+        const distPlayerY = Math.abs(pPos.y - z.pos.y);
+
+        const attackDist = Math.max(1.8, z.type.attackRange);
+        const inAttackRange = distPlayerXZ <= attackDist && distPlayerY < 1.85;
+
+        // Mevcut hedef düğüm & gizli şaft tırmanışı kontrolü
+        let targetNodeId = z.path[z.pathIndex];
+        let targetNode = targetNodeId ? navigation.getNode(targetNodeId) : null;
+
+        while (
+          targetNode &&
+          z.pathIndex < z.path.length - 1 &&
+          Math.hypot(targetNode.x - z.pos.x, targetNode.z - z.pos.z) <
+            (TIGHT_CORNER_NODES.has(targetNodeId) ? 0.65 : 1.35) &&
+          Math.abs(targetNode.y - z.pos.y) < 1.15
+        ) {
+          z.pathIndex += 1;
+          targetNodeId = z.path[z.pathIndex];
+          targetNode = targetNodeId ? navigation.getNode(targetNodeId) : null;
+        }
+
+        const prevNodeId = z.pathIndex > 0 ? z.path[z.pathIndex - 1] : null;
+        const isShaftClimb =
+          (prevNodeId === 'shaft_bot' && targetNodeId === 'shaft_top') ||
+          (prevNodeId === 'shaft_top' && targetNodeId === 'shaft_bot') ||
+          (z.pos.x >= -3.3 &&
+            z.pos.x <= -1.3 &&
+            z.pos.z >= -4.5 &&
+            z.pos.z <= -2.5 &&
+            (targetNodeId === 'shaft_top' || targetNodeId === 'shaft_bot') &&
+            Math.abs((targetNode?.y ?? z.pos.y) - z.pos.y) > 1.0);
+
+        const speedScale = z.slowTimer > 0 ? 0.35 : 1.0;
+        let moveVx = 0;
+        let moveVz = 0;
+        let climbActive = false;
+
+        if (isShaftClimb && targetNode) {
+          if (!hatchOpen) {
+            // Kapak kapandıysa şaftı bırak ve rampalara yönel
+            if (z.pos.y < -0.5) z.pos.y = -5.5;
+            updatePathForZombie(z, pPos, false);
+          } else {
+            climbActive = true;
+            const cx = -2.3;
+            const cz = -3.5;
+            const dx = cx - z.pos.x;
+            const dz = cz - z.pos.z;
+            const distShaftXZ = Math.hypot(dx, dz);
+            if (distShaftXZ > 0.15) {
+              z.pos.x += (dx / distShaftXZ) * Math.min(distShaftXZ, z.type.speed * dt);
+              z.pos.z += (dz / distShaftXZ) * Math.min(distShaftXZ, z.type.speed * dt);
+            } else {
+              const dy = targetNode.y - z.pos.y;
+              const climbStep = 2.6 * speedScale * dt;
+              if (Math.abs(dy) <= climbStep) {
+                z.pos.y = targetNode.y;
+              } else {
+                z.pos.y += Math.sign(dy) * climbStep;
+              }
+            }
+          }
+        } else if (!inAttackRange) {
+          const directChase =
+            distPlayerY < 1.4 &&
+            ((z.pathIndex >= z.path.length - 1 && distPlayerXZ < 9.5) || distPlayerXZ < 4.5) &&
+            hasDirectPathXZ(z.pos.x, z.pos.z, pPos.x, pPos.z, z.pos.y, z.type.radius * 0.85);
+
+          const gx = directChase ? pPos.x : (targetNode?.x ?? pPos.x);
+          const gz = directChase ? pPos.z : (targetNode?.z ?? pPos.z);
+          const dx = gx - z.pos.x;
+          const dz = gz - z.pos.z;
+          const d = Math.hypot(dx, dz);
+          if (d > 0.08) {
+            moveVx = (dx / d) * z.type.speed * speedScale;
+            moveVz = (dz / d) * z.type.speed * speedScale;
+          }
+        }
+
+        // Bakış yönü: saldırırken oyuncuya, yürürken hareket yönüne dön
+        const lookX = inAttackRange ? toPlayerX : (moveVx !== 0 ? moveVx : toPlayerX);
+        const lookZ = inAttackRange ? toPlayerZ : (moveVz !== 0 ? moveVz : toPlayerZ);
+        if (Math.hypot(lookX, lookZ) > 0.05) {
+          const targetYaw = Math.atan2(lookX, lookZ);
+          let diff = targetYaw - z.yaw;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          z.yaw += diff * Math.min(1, dt * 8.5);
+          z.model.root.rotation.y = z.yaw;
+        }
+
+        if (!climbActive) {
+          // Zombi-zombi ayrıştırma kuvveti
+          let sepX = 0;
+          let sepZ = 0;
+          for (let j = 0; j < list.length; j += 1) {
+            if (i === j) continue;
+            const other = list[j];
+            if (Math.abs(other.pos.y - z.pos.y) > 1.4) continue;
+            const sx = z.pos.x - other.pos.x;
+            const sz = z.pos.z - other.pos.z;
+            const d = Math.hypot(sx, sz);
+            const minSep = z.type.radius + other.type.radius + 0.18;
+            if (d > 0.001 && d < minSep) {
+              const push = (minSep - d) * 2.6;
+              sepX += (sx / d) * push;
+              sepZ += (sz / d) * push;
+            }
+          }
+
+          z.knockbackVel.multiplyScalar(Math.exp(-8.5 * dt));
+
+          const totalDx = (moveVx + sepX + z.knockbackVel.x) * dt;
+          const totalDz = (moveVz + sepZ + z.knockbackVel.z) * dt;
+          resolveHorizontalCollision(z, totalDx, totalDz);
+
+          const targetY = world.groundHeightAt(z.pos.x, z.pos.z, z.pos.y);
+          z.pos.y += (targetY - z.pos.y) * Math.min(1, dt * 16);
+        }
+
+        // Yakın saldırı
+        if (inAttackRange && z.attackTimer <= 0 && z.slowTimer <= 0) {
+          z.attackTimer = z.type.attackCooldown;
+          z.attackAnimTimer = 0.35;
+          audio.playZombieAttack();
+          applyPlayerMeleeDamage(z.type.damage);
+        }
+
+        // 3 saniyeden fazla takılan zombiyi en yakın geçerli rota düğümüne kurtar
+        if (!inAttackRange && z.slowTimer <= 0) {
+          if (z.pos.distanceTo(z.stuckAnchor) > 0.45) {
+            z.stuckTimer = 0;
+            z.stuckAnchor.copy(z.pos);
+          } else {
+            z.stuckTimer += dt;
+            if (z.stuckTimer >= 3.0) {
+              const targetRescue =
+                targetNode && Math.hypot(targetNode.x - z.pos.x, targetNode.z - z.pos.z) < 8.5
+                  ? targetNode
+                  : null;
+              const rescueId = navigation.findNearestNode(z.pos, { hatchOpen });
+              const rescueNode = targetRescue || (rescueId ? navigation.getNode(rescueId) : null);
+              if (rescueNode) {
+                z.pos.set(rescueNode.x, rescueNode.y, rescueNode.z);
+                z.knockbackVel.set(0, 0, 0);
+                z.stuckAnchor.copy(z.pos);
+                z.stuckTimer = 0;
+                updatePathForZombie(z, pPos, hatchOpen);
+              }
+            }
+          }
+        } else {
+          z.stuckTimer = 0;
+          z.stuckAnchor.copy(z.pos);
+        }
+
+        // Prosedürel yürüme/koşma/tırmanma ve darbe animasyonları
+        const speedMag = climbActive ? 2.6 : Math.hypot(moveVx, moveVz);
+        if (speedMag > 0.2) {
+          z.walkPhase += dt * (climbActive ? 7.5 : z.type.speed * 3.1);
+        }
+        const stride = speedMag > 0.2 ? Math.sin(z.walkPhase) : 0;
+        const legAmp = z.type.id === 'runner' ? 0.72 : 0.48;
+        z.model.leftLegPivot.rotation.x = stride * legAmp;
+        z.model.rightLegPivot.rotation.x = -stride * legAmp;
+
+        const attackSwing =
+          z.attackAnimTimer > 0
+            ? Math.sin((1 - z.attackAnimTimer / 0.35) * Math.PI) * 0.9
+            : 0;
+        z.model.leftArmPivot.rotation.x =
+          (climbActive ? -1.85 : -1.28) + stride * (climbActive ? 0.5 : 0.22) - attackSwing;
+        z.model.rightArmPivot.rotation.x =
+          (climbActive ? -1.85 : -1.28) - stride * (climbActive ? 0.5 : 0.22) - attackSwing;
+
+        const flinchDecay =
+          z.flinchTimer > 0 ? Math.sin((z.flinchTimer / 0.2) * Math.PI * 0.5) : 0;
+        z.model.torsoPivot.rotation.x = z.type.hunch + z.flinchPitch * flinchDecay;
+        z.model.torsoPivot.rotation.z = stride * 0.06 + z.flinchRoll * flinchDecay;
+
+        const headSnap = z.headSnapTimer > 0 ? -0.78 * (z.headSnapTimer / 0.26) : 0;
+        z.model.headPivot.rotation.x = headSnap;
+        z.model.headPivot.rotation.z = -stride * 0.08;
+      }
+    }
+
+    // Mermi/patlama yönünün tersine savrularak devrilen ölü zombiler
+    for (let i = dyingZombies.length - 1; i >= 0; i -= 1) {
+      const d = dyingZombies[i];
+      d.age += dt;
+      if (d.age >= d.maxAge) {
+        corpseGroup.remove(d.model.root);
+        recycleZombieModel(d.typeId, d.model);
+        dyingZombies.splice(i, 1);
+        continue;
+      }
+
+      if (d.age < 0.7) {
+        d.deathVel.y -= 16 * dt;
+        d.deathVel.x *= Math.exp(-3.5 * dt);
+        d.deathVel.z *= Math.exp(-3.5 * dt);
+        d.pos.addScaledVector(d.deathVel, dt);
+        const fy = world.groundHeightAt(d.pos.x, d.pos.z, d.pos.y);
+        if (d.pos.y <= fy) {
+          d.pos.y = fy;
+          d.deathVel.y = 0;
+        }
+      }
+
+      const fallT = Math.min(1, d.age / 0.38);
+      const ease = 1 - Math.pow(1 - fallT, 2);
+      d.model.root.rotation.x = d.targetRotX * ease;
+      d.model.root.rotation.z = d.targetRotZ * ease;
+
+      if (d.age > 1.85) {
+        d.pos.y -= dt * 0.35;
+      }
+    }
+
+    gameState.world.activeZombies = zombies.size;
+  }
+
+  function clear() {
+    for (const z of zombies.values()) {
+      zombieGroup.remove(z.model.root);
+      recycleZombieModel(z.type.id, z.model);
+    }
+    zombies.clear();
+    for (const d of dyingZombies) {
+      corpseGroup.remove(d.model.root);
+      recycleZombieModel(d.typeId, d.model);
+    }
+    dyingZombies.length = 0;
+    gameState.world.activeZombies = 0;
+  }
+
+  function dispose() {
+    clear();
+    recycledModels.walker.length = 0;
+    recycledModels.runner.length = 0;
+    recycledModels.armored.length = 0;
+    pool.dispose();
+    scene.remove(zombieGroup, corpseGroup);
+  }
+
+  return {
+    spawnZombie,
+    spawnFromWave,
+    getActiveCount: () => zombies.size,
+    resetAndSpawnInitial,
+    damageZombie,
+    applyExplosionDamage,
+    clear,
+    update,
+    dispose,
+  };
+}

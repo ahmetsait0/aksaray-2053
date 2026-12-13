@@ -8,7 +8,76 @@
   <body>
     <div id="app"></div>
 
-    <div id="hud" aria-live="off">
+    <!-- Ana Menü & 5 Uzman Çavuş Karakter Seçim Ekranı -->
+    <section id="char-select-screen" aria-label="Karakter Seçim Ekranı">
+      <header class="cs-header">
+        <div>
+          <div class="cs-kicker">FAZ 2 • SON SAVUNMA HATTI</div>
+          <h1 class="cs-title">AKSARAY 2053: SON KARAKOL</h1>
+        </div>
+        <div class="cs-coords">38.3685°K 34.0297°D • ATATÜRK BLV. KAVŞAĞI</div>
+      </header>
+
+      <div class="cs-grid">
+        <div id="char-roster" class="cs-roster" role="listbox" aria-label="Uzman Çavuş Kadrosu"></div>
+
+        <div class="cs-preview">
+          <canvas id="char-preview-canvas"></canvas>
+          <div class="preview-caption">
+            <span id="preview-name">Uzm. Çvş. Demir</span>
+            <span id="preview-hint">Fare ile sürükleyip 360° inceleyebilirsin</span>
+          </div>
+        </div>
+
+        <aside class="hud-panel cs-details" aria-label="Karakter Teçhizat Detayı">
+          <div class="hud-header">
+            <span id="detail-code" class="hud-tag">TİM-01</span>
+            <span class="hud-subtag">TEÇHİZAT VE GÖREV</span>
+          </div>
+          <div class="detail-role-row">
+            <span id="detail-role">TAARRUZ</span>
+            <span id="detail-perk" class="detail-perk">Dengeli Taarruz</span>
+          </div>
+          <h2 id="detail-name" class="detail-name">Uzm. Çvş. Demir</h2>
+          <p id="detail-desc" class="detail-desc"></p>
+
+          <div class="detail-bars">
+            <div class="detail-weapon-head">
+              <span id="detail-primary-name">MPT-76</span>
+              <span id="detail-primary-sub" class="detail-weapon-sub">2053 Piyade Tüfeği</span>
+            </div>
+            <div class="stat-bar-row">
+              <span>HASAR</span>
+              <div class="stat-bar-track"><div id="bar-damage" class="stat-bar-fill"></div></div>
+            </div>
+            <div class="stat-bar-row">
+              <span>ATIŞ HIZI</span>
+              <div class="stat-bar-track"><div id="bar-firerate" class="stat-bar-fill"></div></div>
+            </div>
+          </div>
+
+          <ul class="loadout-list">
+            <li><kbd>1</kbd><span id="loadout-1">MPT-76</span></li>
+            <li><kbd>2</kbd><span id="loadout-2">SAR-9</span></li>
+            <li><kbd>3</kbd><span id="loadout-3">Komando Bıçağı</span></li>
+            <li><kbd>4 / G</kbd><span id="loadout-4">El Bombası x3</span></li>
+          </ul>
+        </aside>
+      </div>
+
+      <footer class="cs-footer">
+        <button id="btn-start-solo" class="cs-btn-primary" type="button">
+          OPERASYONA BAŞLA (SOLO)
+        </button>
+        <button id="btn-coop-soon" class="cs-btn-secondary" type="button" disabled>
+          ARKADAŞLARLA OYNA (CO-OP – YAKINDA)
+        </button>
+      </footer>
+    </section>
+
+    <div id="hud" class="is-menu" aria-live="off">
+      <div id="damage-vignette" aria-hidden="true"></div>
+
       <aside id="hud-stats" class="hud-panel" aria-label="Oyuncu ve Performans Bilgisi">
         <div class="hud-header">
           <span class="hud-tag">KARAKOL-01</span>
@@ -27,12 +96,86 @@
             <span class="stat-label">KONUM (X / Y / Z)</span>
             <span id="stat-coords" class="stat-value">0.00 / 0.00 / 10.00</span>
           </div>
-          <div class="stat-item stat-item-wide">
+          <div class="stat-item">
             <span class="stat-label">TAKTİK FENER [T]</span>
             <span id="stat-flashlight" class="stat-value is-off">KAPALI</span>
           </div>
+          <div class="stat-item">
+            <span class="stat-label">LEŞ / KAFA</span>
+            <span class="stat-value"><span id="stat-kills">0</span> / <span id="stat-headshots">0</span></span>
+          </div>
         </div>
       </aside>
+
+      <header id="hud-wave" class="hud-panel" aria-label="Dalga ve Skor Bilgisi">
+        <div class="wave-cell">
+          <span class="wave-label">DALGA</span>
+          <span id="wave-number" class="wave-value is-amber">1</span>
+        </div>
+        <div class="wave-sep"></div>
+        <div class="wave-cell">
+          <span class="wave-label">KALAN ZOMBİ</span>
+          <span id="wave-remaining" class="wave-value">10</span>
+        </div>
+        <div class="wave-sep"></div>
+        <div class="wave-cell">
+          <span class="wave-label">PUAN</span>
+          <span id="wave-score" class="wave-value is-green">0</span>
+        </div>
+      </header>
+
+      <div id="wave-banner" class="is-hidden" aria-live="polite">
+        <div id="wave-banner-title" class="wave-banner-title">DALGA 1 BAŞLADI</div>
+        <div id="wave-banner-sub" class="wave-banner-sub"></div>
+      </div>
+
+      <ul id="kill-feed" aria-label="Öldürme Akışı" aria-live="off"></ul>
+
+      <aside id="hud-vitals" class="hud-panel" aria-label="Sağlık ve Zırh">
+        <div class="hud-header">
+          <span id="vitals-char-name" class="hud-tag">UZM. ÇVŞ. DEMİR</span>
+          <span id="vitals-char-role" class="hud-subtag">TAARRUZ</span>
+        </div>
+        <div class="vital-row">
+          <div class="vital-top">
+            <span class="vital-label">CAN (HP)</span>
+            <span id="stat-health" class="vital-num">100</span>
+          </div>
+          <div class="vital-track"><div id="bar-health" class="vital-fill vital-hp"></div></div>
+        </div>
+        <div class="vital-row">
+          <div class="vital-top">
+            <span class="vital-label">ZIRH (AP)</span>
+            <span id="stat-armor" class="vital-num">50</span>
+          </div>
+          <div class="vital-track"><div id="bar-armor" class="vital-fill vital-ap"></div></div>
+        </div>
+      </aside>
+
+      <div id="sniper-scope" aria-hidden="true">
+        <div class="scope-vignette"></div>
+        <div class="scope-ring">
+          <span class="scope-line-h"></span>
+          <span class="scope-line-v"></span>
+          <span class="scope-dot"></span>
+        </div>
+      </div>
+
+      <div id="kill-pulse" aria-hidden="true"></div>
+
+      <div id="headshot-banner" aria-live="polite">KAFA VURUŞU!</div>
+
+      <div id="hitmarker" aria-hidden="true">
+        <span class="hm-diamond"></span>
+        <span class="hm-tick hm-tl"></span>
+        <span class="hm-tick hm-tr"></span>
+        <span class="hm-tick hm-bl"></span>
+        <span class="hm-tick hm-br"></span>
+        <span class="hm-tick hm-outer hm-otl"></span>
+        <span class="hm-tick hm-outer hm-otr"></span>
+        <span class="hm-tick hm-outer hm-obl"></span>
+        <span class="hm-tick hm-outer hm-obr"></span>
+      </div>
 
       <div id="crosshair" aria-hidden="true">
         <span class="ch-tick ch-top"></span>
@@ -49,28 +192,140 @@
           <span class="hud-tag">KONTROLLER</span>
         </div>
         <ul class="key-list">
-          <li><kbd>W A S D</kbd><span>Hareket</span></li>
-          <li><kbd>SHIFT</kbd><span>Koşma</span></li>
-          <li><kbd>C / CTRL</kbd><span>Çömelme</span></li>
-          <li><kbd>SPACE</kbd><span>Zıplama</span></li>
-          <li><kbd>F</kbd><span>Etkileşim</span></li>
-          <li><kbd>T</kbd><span>Taktik Fener</span></li>
-          <li><kbd>ESC</kbd><span>Fareyi Bırak</span></li>
+          <li><kbd>SOL TIK</kbd><span>Ateş / Kesme</span></li>
+          <li><kbd>SAĞ TIK</kbd><span>Nişan / Ağır Saplama</span></li>
+          <li><kbd>R</kbd><span>Şarjör Yenile</span></li>
+          <li><kbd>1 – 4</kbd><span>Silah / Bıçak / Bomba</span></li>
+          <li><kbd>G</kbd><span>Hızlı El Bombası</span></li>
+          <li><kbd>W A S D</kbd><span>Hareket / Koş (Shift)</span></li>
+          <li><kbd>C / SPACE</kbd><span>Çömel / Zıpla</span></li>
+          <li><kbd>F / T</kbd><span>Etkileşim / Fener</span></li>
+          <li><kbd>B</kbd><span>Rota Ağı (Debug)</span></li>
+          <li><kbd>M</kbd><span>Ses Durumu / Test</span></li>
         </ul>
+      </aside>
+
+      <aside id="hud-weapon" class="hud-panel" aria-label="Karakter ve Silah Bilgisi">
+        <div class="hud-header">
+          <span id="weapon-char-name" class="hud-tag">UZM. ÇVŞ. DEMİR</span>
+          <span id="weapon-char-role" class="hud-subtag">TAARRUZ</span>
+        </div>
+        <div class="weapon-title-row">
+          <div>
+            <div id="weapon-name" class="weapon-name">MPT-76</div>
+            <div id="weapon-subtitle" class="weapon-subtitle">2053 Piyade Tüfeği</div>
+          </div>
+          <span id="ammo-alert" class="ammo-alert is-hidden">MERMİ BİTTİ [R]</span>
+        </div>
+        <div class="ammo-readout">
+          <span id="ammo-mag" class="ammo-mag">25</span>
+          <span id="ammo-sep" class="ammo-sep">/</span>
+          <span id="ammo-reserve" class="ammo-reserve">150</span>
+        </div>
+        <div class="reload-track">
+          <div id="reload-bar-fill" class="reload-fill"></div>
+        </div>
+        <div class="weapon-slots">
+          <div id="slot-primary" class="weapon-slot is-active">
+            <kbd>1</kbd>
+            <span id="slot-primary-name" class="slot-name">MPT-76</span>
+          </div>
+          <div id="slot-secondary" class="weapon-slot">
+            <kbd>2</kbd>
+            <span id="slot-secondary-name" class="slot-name">SAR-9</span>
+          </div>
+          <div id="slot-melee" class="weapon-slot">
+            <kbd>3</kbd>
+            <span class="slot-name">Bıçak</span>
+          </div>
+          <div id="slot-grenade" class="weapon-slot">
+            <kbd>4/G</kbd>
+            <span id="slot-grenade-name" class="slot-name">Bomba (x3)</span>
+          </div>
+        </div>
       </aside>
     </div>
 
-    <div id="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+    <div id="pause-overlay" class="is-hidden" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
       <div class="overlay-card">
-        <div class="overlay-badge">FAZ 1 TAMAMLANDI — AKSARAY 2053: SON KARAKOL</div>
+        <div class="overlay-badge">OYUN DURAKLATILDI</div>
         <h1 id="overlay-title">AKSARAY 2053: SON KARAKOL</h1>
         <p class="overlay-desc">
-          2 katlı Uzman Çavuş Karakolu, çatı savunma mevziisi ve doğrudan altgeçit tüneline inen gizli bakım bölmesi test için hazır.
+          Oyun donduruldu. Ayarlarını düzenleyebilir veya savunmaya devam edebilirsin.
         </p>
-        <button id="start-btn" type="button">OYUNA GİR / EKRANA TIKLA</button>
+
+        <div class="pause-settings">
+          <label class="pause-setting-row" for="pause-sens-slider">
+            <span class="pause-setting-head">
+              <span>FARE HASSASİYETİ</span>
+              <strong id="pause-sens-label">1.00x</strong>
+            </span>
+            <input id="pause-sens-slider" type="range" min="30" max="220" value="100" />
+          </label>
+          <label class="pause-setting-row" for="pause-volume-slider">
+            <span class="pause-setting-head">
+              <span>SES SEVİYESİ</span>
+              <strong id="pause-volume-label">38%</strong>
+            </span>
+            <input id="pause-volume-slider" type="range" min="0" max="100" value="38" />
+          </label>
+        </div>
+
+        <button id="start-btn" type="button">DEVAM ET</button>
+        <button id="restart-btn" class="overlay-btn-secondary" type="button">
+          YENİDEN BAŞLAT
+        </button>
+        <button id="open-sound-btn" class="overlay-btn-secondary" type="button">
+          SES DURUMU & TEST [M]
+        </button>
+        <button id="return-menu-btn" class="overlay-btn-secondary" type="button">
+          KARAKTER DEĞİŞTİR (ANA MENÜ)
+        </button>
         <p class="overlay-note">
-          Fareyi serbest bırakmak için <kbd>ESC</kbd> tuşuna bas. Tarayıcı kısayollarına takılmamak için çömelmede <kbd>C</kbd> veya <kbd>CTRL</kbd> kullanabilirsin.
+          Duraklatmak için <kbd>ESC</kbd>, rota ağı için <kbd>B</kbd> tuşuna bas.
         </p>
+      </div>
+    </div>
+
+    <div id="gameover-overlay" class="is-hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+      <div class="overlay-card gameover-card">
+        <div class="overlay-badge gameover-badge">KARAKOL DÜŞTÜ</div>
+        <h1 id="gameover-title">OPERASYON SONA ERDİ</h1>
+        <p class="overlay-desc">Aksaray savunma hattında çarpışırken şehit düştün.</p>
+        <div class="gameover-stats">
+          <div class="go-row"><span>SEÇİLİ KARAKTER</span><strong id="go-character">Uzm. Çvş. Demir</strong></div>
+          <div class="go-row"><span>ULAŞILAN DALGA</span><strong id="go-wave">1</strong></div>
+          <div class="go-row"><span>ÖLDÜRÜLEN ZOMBİ</span><strong id="go-kills">0</strong></div>
+          <div class="go-row"><span>KAFA VURUŞU</span><strong id="go-headshots">0</strong></div>
+          <div class="go-row go-row-score"><span>TOPLAM PUAN</span><strong id="go-score">0</strong></div>
+        </div>
+        <button id="gameover-restart-btn" class="cs-btn-primary go-btn-primary" type="button">
+          TEKRAR OYNA
+        </button>
+        <button id="gameover-menu-btn" class="overlay-btn-secondary" type="button">
+          KARAKTER SEÇİMİNE DÖN
+        </button>
+      </div>
+    </div>
+
+    <div id="sound-panel" class="is-hidden" role="dialog" aria-modal="true" aria-labelledby="sound-panel-title">
+      <div class="sound-modal hud-panel">
+        <div class="sound-modal-head">
+          <div>
+            <div class="hud-tag">SES ALTYAPISI DENETİMİ</div>
+            <h2 id="sound-panel-title" class="sound-modal-title">SES DURUMU & TEST PANELİ</h2>
+          </div>
+          <div class="sound-head-actions">
+            <label class="sound-vol-control" for="sound-volume-slider">
+              <span>ANA SES</span>
+              <input id="sound-volume-slider" type="range" min="0" max="100" value="38" />
+              <span id="sound-volume-label">38%</span>
+            </label>
+            <span id="sound-summary" class="sound-summary">0 / 21 GERÇEK DOSYA</span>
+            <button id="sound-panel-close" class="sound-close-btn" type="button">KAPAT [M]</button>
+          </div>
+        </div>
+        <div id="sound-status-list" class="sound-grid"></div>
       </div>
     </div>
 

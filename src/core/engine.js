@@ -53,13 +53,16 @@ export function createEngine(container) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
+  renderer.autoClear = false;
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
   const fogColor = new THREE.Color(0x6e6660);
   scene.background = fogColor;
   scene.fog = new THREE.Fog(0x6e6660, 58, 205);
-  scene.add(createSkyDome());
+  const skyDome = createSkyDome();
+  skyDome.userData.ignoreRaycast = true;
+  scene.add(skyDome);
 
   const camera = new THREE.PerspectiveCamera(
     75,
@@ -97,8 +100,23 @@ export function createEngine(container) {
 
   window.addEventListener('resize', handleResize);
 
+  let overlayRenderer = null;
+
+  function setOverlayRenderer(fn) {
+    overlayRenderer = fn;
+  }
+
+  function precompile() {
+    renderer.compile(scene, camera);
+  }
+
   function render() {
+    renderer.clear();
     renderer.render(scene, camera);
+    if (overlayRenderer) {
+      renderer.clearDepth();
+      overlayRenderer(renderer);
+    }
   }
 
   function dispose() {
@@ -110,6 +128,8 @@ export function createEngine(container) {
     scene,
     camera,
     renderer,
+    setOverlayRenderer,
+    precompile,
     render,
     dispose,
   };
