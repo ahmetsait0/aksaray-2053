@@ -8,6 +8,7 @@ export const KARAKOL_CONFIG = {
   roofBottomY: 3.52,
   roofY: 3.82,
   stairBounds: { minX: 2.65, maxX: 4.85, minZ: -2.75, maxZ: 3.6 },
+  stairTopZ: -2.15,
 };
 
 function addBox(scene, colliders, minX, maxX, minY, maxY, minZ, maxZ, mat, addCollider = true) {
@@ -269,9 +270,10 @@ export function buildKarakol(scene, materials, colliders) {
   addRoofSlab(stairBounds.minX, 5.2, stairBounds.maxZ, 5.2);
   addRoofSlab(stairBounds.maxX, 5.2, stairBounds.minZ, stairBounds.maxZ);
 
-  // 3. İç Çatı Merdiveni (Z = +3.6 -> -3.4) ve Çatı Merdiven Korkuluğu
+  // 3. İç Çatı Merdiveni (Z = +3.6 -> -2.15, üst sahanlık -2.75'e kadar düz)
+  const { stairTopZ } = KARAKOL_CONFIG;
   const steps = 16;
-  const spanZ = stairBounds.maxZ - stairBounds.minZ;
+  const spanZ = stairBounds.maxZ - stairTopZ;
   const totalRise = roofY - floorY;
   const stepD = spanZ / steps;
   const stepH = totalRise / steps;
@@ -289,6 +291,9 @@ export function buildKarakol(scene, materials, colliders) {
   }
   stairMesh.instanceMatrix.needsUpdate = true;
   scene.add(stairMesh);
+
+  // Üst merdiven sahanlığı (çatı döşemesiyle takılmadan birleşim)
+  addBox(scene, colliders, 2.75, 4.75, roofBottomY, roofY, stairBounds.minZ, stairTopZ, wallMat, false);
 
   // Merdiven yan korkuluğu (alt giriş Z > 1.8 serbest; çatı boşluğu kenarı kapalı)
   addBox(scene, colliders, 2.58, 2.7, floorY + 1.5, roofY + 1.9, stairBounds.minZ, 1.8, materials.lampMetal, true);
@@ -333,7 +338,7 @@ export function buildKarakol(scene, materials, colliders) {
       z >= stairBounds.minZ - 0.1 &&
       z <= stairBounds.maxZ + 0.1
     ) {
-      const t = Math.max(0, Math.min(1, (stairBounds.maxZ - z) / (stairBounds.maxZ - stairBounds.minZ)));
+      const t = Math.max(0, Math.min(1, (stairBounds.maxZ - z) / (stairBounds.maxZ - stairTopZ)));
       return floorY + t * (roofY - floorY);
     }
 
