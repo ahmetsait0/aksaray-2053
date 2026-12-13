@@ -39,6 +39,7 @@ export function createZombieManager({
   effects,
   audio,
   onPlayerDamage,
+  onZombieDeathDrop,
 }) {
   const pool = createZombieAssetPool();
   const recycledModels = { walker: [], runner: [], armored: [] };
@@ -52,7 +53,16 @@ export function createZombieManager({
 
   const zombies = new Map();
   const dyingZombies = [];
+  const activeList = [];
   let nextId = 1;
+  let frameTick = 0;
+
+  function setModelShadow(model, enabled) {
+    const meshes = model.shadowMeshes || [];
+    for (let i = 0; i < meshes.length; i += 1) {
+      meshes[i].castShadow = enabled;
+    }
+  }
 
   function acquireZombieModel(typeDef, zombieId) {
     const bucket = recycledModels[typeDef.id];
@@ -80,27 +90,48 @@ export function createZombieManager({
 
   function recycleZombieModel(typeId, model) {
     const bucket = recycledModels[typeId];
-    if (bucket && bucket.length < 32) {
+    if (bucket && bucket.length < 54) {
       for (const mesh of model.flashMeshes) {
         mesh.material = mesh.userData.baseMaterial;
       }
+      setModelShadow(model, false);
       bucket.push(model);
     }
   }
 
+  // 48 zombilik sürü için başlangıç model havuzunu önceden ısıt (çatışma ortasında yeni mesh oluşturma yok)
+  (function prewarmPool() {
+    const counts = { walker: 22, runner: 16, armored: 10 };
+    for (const [typeId, count] of Object.entries(counts)) {
+      const def = ZOMBIE_TYPES[typeId];
+      for (let i = 0; i < count; i += 1) {
+        const m = buildZombieModel(def, 'pool', pool);
+        setModelShadow(m, false);
+        recycledModels[typeId].push(m);
+      }
+    }
+  })();
+
   function spawnZombie(typeId, x, z, hintY = 0) {
     const typeDef = ZOMBIE_TYPES[typeId] || ZOMBIE_TYPES.walker;
-    const id = `z_${nextId}`;
+    const idNum = nextId;
+    const id = `z_${idNum}`;
     nextId += 1;
 
     const y = world.groundHeightAt(x, z, hintY);
     const model = acquireZombieModel(typeDef, id);
     model.root.rotation.order = 'YXZ';
     model.root.position.set(x, y, z);
+
+    const pPos = gameState.player.position;
+    const nearPlayer = Math.hypot(pPos.x - x, pPos.z - z) < 25;
+    setModelShadow(model, nearPlayer);
     zombieGroup.add(model.root);
 
     const zombie = {
       id,
+      aiSlot: idNum % 3,
+      shadowEnabled: nearPlayer,
       type: typeDef,
       hp: typeDef.maxHp,
       maxHp: typeDef.maxHp,
@@ -158,6 +189,24 @@ export function createZombieManager({
     const z = spawnAtSpawnPoint(sp, typeId);
     gameState.world.activeZombies = zombies.size;
     return z;
+  }
+
+  function spawnBurstFromWave(typeIds) {
+    if (!Array.isArray(typeIds) || typeIds.length === 0) return;
+    // Gruptaki zombileri farklı doğma noktalarına yayarak aynı anda akın ettir
+    const usedIndices = new Set();
+    for (let i = 0; i < typeIds.length; i += 1) {
+      const typeId = typeIds[i];
+      let sp = pickSpawnForType(typeId);
+      let tries = 0;
+      while (usedIndices.has(sp.id) && tries < 4) {
+        sp = pickSpawnForType(typeId);
+        tries += 1;
+      }
+      usedIndices.add(sp.id);
+      spawnAtSpawnPoint(sp, typeId);
+    }
+    gameState.world.activeZombies = zombies.size;
   }
 
   function spawnWaveSquad(count = 5) {
@@ -285,9 +334,11 @@ export function createZombieManager({
         targetRotZ,
         deathVel,
         age: 0,
-        maxAge: 2.4,
+        maxAge: 3.5,
       });
 
+      setModelShadow(z.model, false);
+      onZombieDeathDrop?.(z.pos);
       audio.playZombieDeath(z.type.id);
       gameState.stats.kills += 1;
       if (isHeadshot) gameState.stats.headshots = (gameState.stats.headshots || 0) + 1;
@@ -488,9 +539,13 @@ export function createZombieManager({
     const dt = Math.min(rawDt, 0.05);
 
     if (gameState.phase === 'playing') {
+      frameTick += 1;
+      const frameSlot = frameTick % 3;
       const pPos = gameState.player.position;
       const hatchOpen = Boolean(gameState.world.hatchOpen);
-      const list = [...zombies.values()];
+      activeList.length = 0;
+      for (const z of zombies.values()) activeList.push(z);
+      const list = activeList;
 
       for (let i = 0; i < list.length; i += 1) {
         const z = list[i];
@@ -505,15 +560,31 @@ export function createZombieManager({
         z.attackTimer = Math.max(0, z.attackTimer - dt);
         z.attackAnimTimer = Math.max(0, z.attackAnimTimer - dt);
 
-        z.repathTimer -= dt;
-        if (z.repathTimer <= 0 || z.lastHatchState !== hatchOpen || z.path.length === 0) {
-          updatePathForZombie(z, pPos, hatchOpen);
-        }
-
         const toPlayerX = pPos.x - z.pos.x;
         const toPlayerZ = pPos.z - z.pos.z;
         const distPlayerXZ = Math.hypot(toPlayerX, toPlayerZ);
         const distPlayerY = Math.abs(pPos.y - z.pos.y);
+
+        // 25m altı gölgeler aktif, üstü kapalı (60 FPS sürü optimizasyonu)
+        if (z.shadowEnabled && distPlayerXZ > 26.5) {
+          z.shadowEnabled = false;
+          setModelShadow(z.model, false);
+        } else if (!z.shadowEnabled && distPlayerXZ < 25.0) {
+          z.shadowEnabled = true;
+          setModelShadow(z.model, true);
+        }
+
+        // 35m üstündeki uzak zombilerin yol bulma yenilemesi 3 karede 1 çalışsın
+        z.repathTimer -= dt;
+        const isFar = distPlayerXZ > 35.0;
+        const canRepathThisFrame = !isFar || z.aiSlot === frameSlot;
+        if (
+          z.path.length === 0 ||
+          z.lastHatchState !== hatchOpen ||
+          (z.repathTimer <= 0 && canRepathThisFrame)
+        ) {
+          updatePathForZombie(z, pPos, hatchOpen);
+        }
 
         const attackDist = Math.max(1.8, z.type.attackRange);
         const inAttackRange = distPlayerXZ <= attackDist && distPlayerY < 1.85;
@@ -611,9 +682,11 @@ export function createZombieManager({
           for (let j = 0; j < list.length; j += 1) {
             if (i === j) continue;
             const other = list[j];
-            if (Math.abs(other.pos.y - z.pos.y) > 1.4) continue;
             const sx = z.pos.x - other.pos.x;
+            if (sx > 1.3 || sx < -1.3) continue;
             const sz = z.pos.z - other.pos.z;
+            if (sz > 1.3 || sz < -1.3) continue;
+            if (Math.abs(other.pos.y - z.pos.y) > 1.4) continue;
             const d = Math.hypot(sx, sz);
             const minSep = z.type.radius + other.type.radius + 0.18;
             if (d > 0.001 && d < minSep) {
@@ -727,7 +800,7 @@ export function createZombieManager({
       d.model.root.rotation.x = d.targetRotX * ease;
       d.model.root.rotation.z = d.targetRotZ * ease;
 
-      if (d.age > 1.85) {
+      if (d.age > 2.8) {
         d.pos.y -= dt * 0.35;
       }
     }
@@ -761,6 +834,7 @@ export function createZombieManager({
   return {
     spawnZombie,
     spawnFromWave,
+    spawnBurstFromWave,
     getActiveCount: () => zombies.size,
     resetAndSpawnInitial,
     damageZombie,

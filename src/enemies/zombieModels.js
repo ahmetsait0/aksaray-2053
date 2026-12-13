@@ -94,7 +94,7 @@ export function createZombieAssetPool() {
   };
 }
 
-function addZombiePart(parent, geo, mat, x, y, z, zombieId, hitZone, flashList) {
+function addZombiePart(parent, geo, mat, x, y, z, zombieId, hitZone, flashList, shadowList) {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.position.set(x, y, z);
   mesh.castShadow = true;
@@ -104,6 +104,7 @@ function addZombiePart(parent, geo, mat, x, y, z, zombieId, hitZone, flashList) 
   mesh.userData.baseMaterial = mat;
   parent.add(mesh);
   if (flashList) flashList.push(mesh);
+  if (shadowList) shadowList.push(mesh);
   return mesh;
 }
 
@@ -118,14 +119,15 @@ export function buildZombieModel(typeDef, zombieId, pool) {
   const root = new THREE.Group();
   root.scale.setScalar(typeDef.scale);
   const flashMeshes = [];
+  const shadowMeshes = [];
 
   // Bacak grupları (kalça eklemi y = 0.78)
   function createLeg(xOffset) {
     const legPivot = new THREE.Group();
     legPivot.position.set(xOffset, 0.78, 0);
-    addZombiePart(legPivot, g.thigh, m.pants, 0, -0.18, 0, zombieId, 'body', flashMeshes);
-    addZombiePart(legPivot, g.calf, m.pants, 0, -0.52, 0, zombieId, 'body', flashMeshes);
-    addZombiePart(legPivot, g.shoe, s.boot, 0, -0.73, 0.04, zombieId, 'body', flashMeshes);
+    addZombiePart(legPivot, g.thigh, m.pants, 0, -0.18, 0, zombieId, 'body', flashMeshes, shadowMeshes);
+    addZombiePart(legPivot, g.calf, m.pants, 0, -0.52, 0, zombieId, 'body', flashMeshes, shadowMeshes);
+    addZombiePart(legPivot, g.shoe, s.boot, 0, -0.73, 0.04, zombieId, 'body', flashMeshes, shadowMeshes);
     root.add(legPivot);
     return legPivot;
   }
@@ -134,21 +136,21 @@ export function buildZombieModel(typeDef, zombieId, pool) {
   const rightLegPivot = createLeg(0.105);
 
   // Kalça ve öne eğik gövde grubu
-  addZombiePart(root, g.pelvis, m.pants, 0, 0.84, 0, zombieId, 'body', flashMeshes);
+  addZombiePart(root, g.pelvis, m.pants, 0, 0.84, 0, zombieId, 'body', flashMeshes, shadowMeshes);
 
   const torsoPivot = new THREE.Group();
   torsoPivot.position.set(0, 0.9, 0);
   torsoPivot.rotation.x = typeDef.hunch;
   root.add(torsoPivot);
 
-  addZombiePart(torsoPivot, g.torso, m.shirt, 0, 0.24, 0, zombieId, 'body', flashMeshes);
-  addZombiePart(torsoPivot, g.tatterChest, m.tatter, 0, 0.14, 0, zombieId, 'body', flashMeshes);
-  addZombiePart(torsoPivot, g.bloodPatch, s.blood, 0.05, 0.28, 0.115, zombieId, 'body', flashMeshes);
+  addZombiePart(torsoPivot, g.torso, m.shirt, 0, 0.24, 0, zombieId, 'body', flashMeshes, shadowMeshes);
+  addZombiePart(torsoPivot, g.tatterChest, m.tatter, 0, 0.14, 0, zombieId, 'body', flashMeshes, null);
+  addZombiePart(torsoPivot, g.bloodPatch, s.blood, 0.05, 0.28, 0.115, zombieId, 'body', flashMeshes, null);
 
   if (typeDef.hasVest && m.vest && m.stripe) {
-    addZombiePart(torsoPivot, g.vest, m.vest, 0, 0.25, 0, zombieId, 'body', flashMeshes);
-    addZombiePart(torsoPivot, g.vestStripe, m.stripe, 0, 0.16, 0, zombieId, 'body', flashMeshes);
-    addZombiePart(torsoPivot, g.vestStripe, m.stripe, 0, 0.34, 0, zombieId, 'body', flashMeshes);
+    addZombiePart(torsoPivot, g.vest, m.vest, 0, 0.25, 0, zombieId, 'body', flashMeshes, shadowMeshes);
+    addZombiePart(torsoPivot, g.vestStripe, m.stripe, 0, 0.16, 0, zombieId, 'body', flashMeshes, null);
+    addZombiePart(torsoPivot, g.vestStripe, m.stripe, 0, 0.34, 0, zombieId, 'body', flashMeshes, null);
   }
 
   // Öne uzanmış iki kol (omuz eklemi y = 0.44)
@@ -156,9 +158,9 @@ export function buildZombieModel(typeDef, zombieId, pool) {
     const armPivot = new THREE.Group();
     armPivot.position.set(xOffset, 0.44, 0.02);
     armPivot.rotation.x = -1.28;
-    addZombiePart(armPivot, g.upperArm, m.shirt, 0, -0.14, 0, zombieId, 'body', flashMeshes);
-    addZombiePart(armPivot, g.forearm, m.skin, 0, -0.39, 0, zombieId, 'body', flashMeshes);
-    addZombiePart(armPivot, g.hand, m.skin, 0, -0.54, 0.015, zombieId, 'body', flashMeshes);
+    addZombiePart(armPivot, g.upperArm, m.shirt, 0, -0.14, 0, zombieId, 'body', flashMeshes, shadowMeshes);
+    addZombiePart(armPivot, g.forearm, m.skin, 0, -0.39, 0, zombieId, 'body', flashMeshes, shadowMeshes);
+    addZombiePart(armPivot, g.hand, m.skin, 0, -0.54, 0.015, zombieId, 'body', flashMeshes, null);
     torsoPivot.add(armPivot);
     return armPivot;
   }
@@ -171,17 +173,17 @@ export function buildZombieModel(typeDef, zombieId, pool) {
   headPivot.position.set(0, 0.52, 0.02);
   torsoPivot.add(headPivot);
 
-  addZombiePart(headPivot, g.neck, m.skin, 0, 0.03, 0, zombieId, 'head', flashMeshes);
-  addZombiePart(headPivot, g.head, m.skin, 0, 0.17, 0, zombieId, 'head', flashMeshes);
-  addZombiePart(headPivot, g.jaw, m.skin, 0, 0.06, 0.055, zombieId, 'head', flashMeshes);
+  addZombiePart(headPivot, g.neck, m.skin, 0, 0.03, 0, zombieId, 'head', flashMeshes, null);
+  addZombiePart(headPivot, g.head, m.skin, 0, 0.17, 0, zombieId, 'head', flashMeshes, shadowMeshes);
+  addZombiePart(headPivot, g.jaw, m.skin, 0, 0.06, 0.055, zombieId, 'head', flashMeshes, null);
 
   // Karanlıkta seçilen kızıl/soluk kıyamet gözleri (hitFlash'ta mat değişmez)
-  addZombiePart(headPivot, g.eye, m.eye, -0.048, 0.19, 0.115, zombieId, 'head', null);
-  addZombiePart(headPivot, g.eye, m.eye, 0.048, 0.19, 0.115, zombieId, 'head', null);
+  addZombiePart(headPivot, g.eye, m.eye, -0.048, 0.19, 0.115, zombieId, 'head', null, null);
+  addZombiePart(headPivot, g.eye, m.eye, 0.048, 0.19, 0.115, zombieId, 'head', null, null);
 
   if (typeDef.hasHelmet && m.helmet) {
-    addZombiePart(headPivot, g.helmetDome, m.helmet, 0, 0.25, 0, zombieId, 'head', flashMeshes);
-    addZombiePart(headPivot, g.helmetBrim, m.helmet, 0, 0.2, 0.01, zombieId, 'head', flashMeshes);
+    addZombiePart(headPivot, g.helmetDome, m.helmet, 0, 0.25, 0, zombieId, 'head', flashMeshes, shadowMeshes);
+    addZombiePart(headPivot, g.helmetBrim, m.helmet, 0, 0.2, 0.01, zombieId, 'head', flashMeshes, null);
   }
 
   return {
@@ -193,5 +195,6 @@ export function buildZombieModel(typeDef, zombieId, pool) {
     leftLegPivot,
     rightLegPivot,
     flashMeshes,
+    shadowMeshes,
   };
 }

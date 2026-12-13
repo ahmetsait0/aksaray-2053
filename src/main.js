@@ -4,6 +4,7 @@ import './ui/characterSelect.css';
 import { createGameState } from './core/gameState.js';
 import { createEngine } from './core/engine.js';
 import { createAksarayMap } from './world/aksarayMap.js';
+import { createLootDrops } from './world/lootDrops.js';
 import { createFpsController } from './player/fpsController.js';
 import { createSoundManager } from './audio/soundManager.js';
 import { WeaponAudioManager } from './audio/WeaponAudioManager.ts';
@@ -58,6 +59,7 @@ function addScore(points) {
 
 const weaponEffects = createWeaponEffects(engine.scene, world);
 const navigation = createNavigation(engine.scene);
+const lootDrops = createLootDrops(engine.scene, world);
 
 let fpsController = null;
 let weaponSystem = null;
@@ -130,6 +132,7 @@ const zombieManager = createZombieManager({
   effects: weaponEffects,
   audio: soundManager,
   onPlayerDamage: handlePlayerDamage,
+  onZombieDeathDrop: (pos) => lootDrops.trySpawnDrop(pos),
 });
 
 const waveManager = createWaveManager({
@@ -220,6 +223,7 @@ function returnToCharacterSelect() {
   }
   soundPanel.close();
   zombieManager.clear();
+  lootDrops.clear();
   weaponSystem.resetAllEffects();
   world.resetWorld?.();
   gameState.ui.killFeed.length = 0;
@@ -252,6 +256,7 @@ function startMatch(charIndex) {
 
   soundPanel.close();
   zombieManager.clear();
+  lootDrops.clear();
   weaponSystem.resetAllEffects();
   weaponSystem.selectCharacter(charIndex);
   fpsController.resetToSpawn();
@@ -349,6 +354,21 @@ function animate(now) {
     weaponEffects.update(dt);
     weaponSystem.update(dt);
     zombieManager.update(dt);
+    lootDrops.update(dt, gameState.player.position, {
+      onPickupAmmo: () => {
+        const res = weaponSystem.addOneMagToActiveWeapon();
+        if (!res.added) return false;
+        soundManager.playSupplyPickup();
+        pushKillFeed(`GANİMET: ${res.weaponName} (+${res.amount} Mermi)`, 'supply');
+        return true;
+      },
+      onPickupGrenade: () => {
+        if (!weaponSystem.addOneGrenade()) return false;
+        soundManager.playSupplyPickup();
+        pushKillFeed('GANİMET: +1 El Bombası', 'supply');
+        return true;
+      },
+    });
     navigation.updateDebug(gameState.world.hatchOpen);
     world.update?.(dt);
     syncAudioListener(engine.camera);

@@ -2,9 +2,10 @@ import * as THREE from 'three';
 
 /**
  * Karakol zemin kat ikmal istasyonları:
- * 1) Mühimmat & Bomba Sandığı (dalga başına 1 kez ana/tabanca yedek + 3 el bombası)
+ * 1) Mühimmat & Bomba Sandığı (15 sn soğuma süreli, ana/tabanca yedek + 3 el bombası)
  * 2) İlk Yardım Çantası (dalga başına 1 kez +50 HP / +25 AP)
  */
+const AMMO_COOLDOWN_SEC = 15;
 export function buildSupplyStations(scene, materials, colliders, gameState) {
   const floorY = 0.22;
   const group = new THREE.Group();
@@ -131,7 +132,7 @@ export function buildSupplyStations(scene, materials, colliders, gameState) {
   let pulseTime = 0;
 
   function isAmmoAvailable() {
-    return (gameState.world.supplyAmmoUsedWave ?? 0) < (gameState.wave?.number ?? 1);
+    return (gameState.world.supplyAmmoCooldown ?? 0) <= 0;
   }
 
   function isMedAvailable() {
@@ -182,9 +183,11 @@ export function buildSupplyStations(scene, materials, colliders, gameState) {
     if (!station) return null;
 
     if (station === 'ammo') {
-      return isAmmoAvailable()
-        ? '[F] Mühimmat ve Bomba Yenile'
-        : 'Mühimmat Sandığı Kullanıldı (Sonraki Dalgada Yenilenir)';
+      if (isAmmoAvailable()) {
+        return '[F] Mühimmat ve Bomba Yenile';
+      }
+      const sec = Math.ceil(gameState.world.supplyAmmoCooldown ?? 0);
+      return `Mühimmat Sandığı Hazırlanıyor (${sec} sn)`;
     }
     return isMedAvailable()
       ? '[F] Can/Zırh Yenile (+50 HP / +25 AP)'
@@ -198,7 +201,7 @@ export function buildSupplyStations(scene, materials, colliders, gameState) {
     const waveNum = gameState.wave?.number ?? 1;
     if (station === 'ammo') {
       if (!isAmmoAvailable()) return false;
-      gameState.world.supplyAmmoUsedWave = waveNum;
+      gameState.world.supplyAmmoCooldown = AMMO_COOLDOWN_SEC;
       handlers.onRefillAmmo?.();
       syncLeds(0);
       return true;
@@ -216,12 +219,18 @@ export function buildSupplyStations(scene, materials, colliders, gameState) {
   }
 
   function resetForWave() {
-    gameState.world.supplyAmmoUsedWave = 0;
+    gameState.world.supplyAmmoCooldown = 0;
     gameState.world.supplyMedUsedWave = 0;
     syncLeds(0);
   }
 
   function update(dt) {
+    if ((gameState.world.supplyAmmoCooldown ?? 0) > 0) {
+      gameState.world.supplyAmmoCooldown = Math.max(
+        0,
+        gameState.world.supplyAmmoCooldown - dt
+      );
+    }
     syncLeds(dt);
   }
 

@@ -1007,11 +1007,43 @@ export function createWeaponSystem({
     clearInputs();
   }
 
+  function addOneMagToActiveWeapon() {
+    const char = getCharacter();
+    const order =
+      activeSlot === 'secondary' ? ['secondary', 'primary'] : ['primary', 'secondary'];
+
+    for (const slot of order) {
+      const def = WEAPONS[char[slot]];
+      const state = ammoState[slot];
+      if (!def || !state) continue;
+      if (state.reserve < def.reserveMax) {
+        const before = state.reserve;
+        state.reserve = Math.min(def.reserveMax, state.reserve + def.magSize);
+        return {
+          added: true,
+          weaponName: def.name,
+          amount: state.reserve - before,
+        };
+      }
+    }
+    return { added: false, weaponName: '', amount: 0 };
+  }
+
+  function addOneGrenade() {
+    const maxG = WEAPONS.grenade.startCount;
+    if (grenadeCount >= maxG) return false;
+    grenadeCount += 1;
+    emptyWarningTimer = 0;
+    return true;
+  }
+
   return {
     update,
     selectCharacter,
     switchSlot,
     refillAmmoAndGrenades,
+    addOneMagToActiveWeapon,
+    addOneGrenade,
     resetAllEffects,
     dispose,
   };

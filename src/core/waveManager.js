@@ -1,8 +1,8 @@
 /**
- * Sonsuz dalga yöneticisi:
- * - Her dalgada zombi sayısı, doğma hızı, Koşucu ve 3. dalgadan itibaren Zırhlı oranı artar.
- * - Dalgalar arası 12 saniyelik hazırlık süresi ve +500 bonus puan verir.
- * - 60 FPS için aynı anda aktif zombi sayısı ~28 ile sınırlandırılır.
+ * "Aksaray Kıyamet Sürüsü" (Horde) dalga yöneticisi:
+ * - Dalga 1: 24, Dalga 2: 38, Dalga 3: 54, Dalga 4: 72, Dalga 5+: her dalgada +22 zombi.
+ * - 5 doğma noktasından 2–4'lü gruplar hâlinde hızlı aralıklarla (1.1s -> 0.55s) doğar.
+ * - Haritada aynı anda en fazla 48 aktif zombi canlı tutulur.
  */
 export function createWaveManager({
   gameState,
@@ -11,22 +11,28 @@ export function createWaveManager({
   onWaveCleared,
 }) {
   let spawnCooldown = 0;
-  let maxConcurrent = 12;
-  let spawnInterval = 1.85;
+  let maxConcurrent = 48;
+  let spawnInterval = 1.1;
 
   function computeWaveConfig(waveNum) {
     const w = Math.max(1, waveNum);
-    const totalToSpawn = 10 + (w - 1) * 4;
-    const concurrentCap = Math.min(28, 12 + (w - 1) * 3);
-    const interval = Math.max(0.55, 1.85 - (w - 1) * 0.13);
+    let totalToSpawn;
+    if (w === 1) totalToSpawn = 24;
+    else if (w === 2) totalToSpawn = 38;
+    else if (w === 3) totalToSpawn = 54;
+    else if (w === 4) totalToSpawn = 72;
+    else totalToSpawn = 72 + (w - 4) * 22;
+
+    const concurrentCap = 48;
+    const interval = Math.max(0.55, 1.1 - (w - 1) * 0.11);
 
     let armoredRate = 0;
-    let runnerRate = 0.2;
+    let runnerRate = 0.22;
     if (w === 2) {
-      runnerRate = 0.36;
+      runnerRate = 0.38;
     } else if (w >= 3) {
       armoredRate = Math.min(0.34, 0.12 + (w - 3) * 0.04);
-      runnerRate = Math.min(0.44, 0.34 + (w - 3) * 0.02);
+      runnerRate = Math.min(0.46, 0.36 + (w - 3) * 0.02);
     }
     const walkerRate = Math.max(0.2, 1 - armoredRate - runnerRate);
 
@@ -42,7 +48,7 @@ export function createWaveManager({
     };
   }
 
-  let currentWeights = { walker: 0.8, runner: 0.2, armored: 0 };
+  let currentWeights = { walker: 0.78, runner: 0.22, armored: 0 };
 
   function pickTypeForWave() {
     const r = Math.random();
@@ -67,17 +73,19 @@ export function createWaveManager({
     w.bannerText = `DALGA ${waveNum} BAŞLADI`;
     w.bannerSub =
       waveNum >= 3
-        ? 'DİKKAT: Zırhlı Enfekteler ve Altgeçit Koşucuları Yaklaşıyor!'
-        : 'Aksaray Kavşağı Savunma Hattını Koru';
-    w.bannerTimer = 3.4;
+        ? `KIYAMET SÜRÜSÜ: ${cfg.totalToSpawn} Enfekte (Zırhlılar ve Altgeçit Koşucuları!)`
+        : `Aksaray Savunma Hattı — ${cfg.totalToSpawn} Enfekte Yaklaşıyor`;
+    w.bannerTimer = 3.6;
 
-    // Dalga başında 4–6 zombilik ilk öncü grup hemen sahaya insin
-    const initialBurst = Math.min(6, Math.max(4, Math.floor(cfg.totalToSpawn * 0.4)));
+    // Dalga başında 5 giriş noktasından 8–12 zombilik ilk sürü hemen sahneye çıksın
+    const initialBurst = Math.min(12, Math.max(8, Math.floor(cfg.totalToSpawn * 0.35)));
+    const initialTypes = [];
     for (let i = 0; i < initialBurst; i += 1) {
-      zombieManager.spawnFromWave(pickTypeForWave());
-      w.spawned += 1;
+      initialTypes.push(pickTypeForWave());
     }
-    spawnCooldown = Math.min(1.1, spawnInterval);
+    zombieManager.spawnBurstFromWave(initialTypes);
+    w.spawned += initialBurst;
+    spawnCooldown = Math.min(0.85, spawnInterval);
     onWaveStart?.(waveNum);
   }
 
@@ -116,8 +124,15 @@ export function createWaveManager({
     if (unspawned > 0 && activeCount < maxConcurrent) {
       spawnCooldown -= dt;
       if (spawnCooldown <= 0) {
-        zombieManager.spawnFromWave(pickTypeForWave());
-        w.spawned += 1;
+        const room = maxConcurrent - activeCount;
+        const wantedBurst = 2 + Math.floor(Math.random() * 3); // 2-4 zombilik grup
+        const burstCount = Math.min(unspawned, room, wantedBurst);
+        const burstTypes = [];
+        for (let i = 0; i < burstCount; i += 1) {
+          burstTypes.push(pickTypeForWave());
+        }
+        zombieManager.spawnBurstFromWave(burstTypes);
+        w.spawned += burstCount;
         spawnCooldown = spawnInterval * (0.85 + Math.random() * 0.3);
       }
     }

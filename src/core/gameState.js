@@ -74,7 +74,7 @@ export function createGameState() {
     world: {
       hatchOpen: false,
       activeZombies: 0,
-      supplyAmmoUsedWave: 0,
+      supplyAmmoCooldown: 0,
       supplyMedUsedWave: 0,
     },
     stats: {
