@@ -303,7 +303,7 @@ export function createHud({
     if (w.isMelee) {
       ammoMagEl.textContent = 'YAKIN';
       ammoSepEl.textContent = '•';
-      ammoReserveEl.textContent = '+%8 HIZ';
+      ammoReserveEl.textContent = '+%12 HIZ';
       ammoMagEl.classList.remove('is-empty', 'is-low');
     } else if (w.isGrenade) {
       ammoMagEl.textContent = String(w.grenades);

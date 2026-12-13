@@ -154,6 +154,35 @@ export function createWeaponEffects(scene, world = null) {
     t.mesh.visible = true;
   }
 
+  function spawnSlashArc(origin, forward, right, isHeavy = false) {
+    const startPos = origin
+      .clone()
+      .addScaledVector(forward, 1.05)
+      .addScaledVector(right, isHeavy ? 0.05 : -0.45);
+    const endPos = origin
+      .clone()
+      .addScaledVector(forward, isHeavy ? 2.15 : 1.35)
+      .addScaledVector(right, isHeavy ? -0.05 : 0.45);
+    startPos.y += isHeavy ? -0.18 : 0.14;
+    endPos.y += isHeavy ? 0.06 : -0.18;
+
+    const delta = new THREE.Vector3().subVectors(endPos, startPos);
+    const length = delta.length();
+    if (length < 0.15) return;
+
+    const t = tracers[tracerCursor];
+    tracerCursor = (tracerCursor + 1) % MAX_TRACERS;
+    t.active = true;
+    t.age = 0;
+    t.maxAge = isHeavy ? 0.11 : 0.085;
+    t.mat.color.setHex(isHeavy ? 0xffdfa0 : 0xdbe9f4);
+    t.mat.opacity = 0.72;
+    t.mesh.position.copy(startPos).lerp(endPos, 0.5);
+    t.mesh.scale.set(1.8, length, 1.8);
+    t.mesh.quaternion.setFromUnitVectors(upAxis, delta.normalize());
+    t.mesh.visible = true;
+  }
+
   function spawnImpact(point, normal) {
     const safeNormal = normal.clone().normalize();
     const pos = point.clone().addScaledVector(safeNormal, 0.03);
@@ -427,6 +456,7 @@ export function createWeaponEffects(scene, world = null) {
 
   return {
     spawnTracer,
+    spawnSlashArc,
     spawnImpact,
     spawnBloodImpact,
     spawnArmorSpark,

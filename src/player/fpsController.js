@@ -433,12 +433,17 @@ export function createFpsController({
       }
     } else {
       const weaponMult = p.weaponSpeedMult ?? 1;
+      const isMeleeEquipped = Boolean(p.weapon?.isMelee);
+      const backMoveMult =
+        moveForward < 0 ? (isMeleeEquipped ? 0.95 : 0.92) : 1.0;
       const baseSpeed =
         (isCrouching
           ? CROUCH_SPEED
           : isSprinting
             ? SPRINT_SPEED * (p.sprintMultiplier ?? 1)
-            : WALK_SPEED) * weaponMult;
+            : WALK_SPEED) *
+        weaponMult *
+        backMoveMult;
       const targetSpeed = isAiming ? baseSpeed * 0.7 : baseSpeed;
 
       const sinYaw = Math.sin(p.yaw);

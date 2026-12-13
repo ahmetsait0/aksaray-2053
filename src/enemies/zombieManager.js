@@ -147,6 +147,8 @@ export function createZombieManager({
       slowTimer: 0,
       attackTimer: 0.4,
       attackAnimTimer: 0,
+      attackWindupTimer: 0,
+      attackWindupActive: false,
       path: [],
       pathIndex: 0,
       repathTimer: Math.random() * 0.25,
@@ -257,6 +259,9 @@ export function createZombieManager({
       hitNormal = null,
       knockbackDir = null,
       knockbackForce = 2.6,
+      knockbackDist = 0,
+      staggerDuration = 0,
+      isMelee = false,
       isExplosion = false,
     } = {}
   ) {
@@ -284,22 +289,37 @@ export function createZombieManager({
 
     z.hitFlashTimer = 0.095;
     setFlashState(z, true);
-    z.flinchTimer = isHeadshot ? 0.24 : 0.18;
-    z.slowTimer = 0.15;
+    z.flinchTimer = isHeadshot || isMelee ? 0.28 : 0.18;
+    z.slowTimer = Math.max(z.slowTimer, staggerDuration > 0 ? staggerDuration : 0.15);
     if (isHeadshot) z.headSnapTimer = 0.26;
 
+    // Bıçak veya ağır sarsma darbesi başlamış zombi saldırısını anında iptal eder
+    if (isMelee || staggerDuration >= 0.35) {
+      z.attackWindupActive = false;
+      z.attackWindupTimer = 0;
+      z.attackAnimTimer = 0;
+      z.attackTimer = Math.max(z.attackTimer, 0.45);
+    }
+
     const { localFwd, localRight } = getLocalHitProjection(z.yaw, knockbackDir);
-    z.flinchPitch = localFwd * (isHeadshot ? 0.44 : 0.34);
-    z.flinchRoll = -localRight * 0.26;
+    z.flinchPitch = localFwd * (isHeadshot || isMelee ? 0.48 : 0.34);
+    z.flinchRoll = -localRight * 0.28;
 
     if (knockbackDir && z.pos.y > -5.1 && z.pos.y < -0.2) {
       // Şaft tırmanışında duvar içine itme olmasın
     } else if (knockbackDir) {
-      const kbScale = z.type.id === 'armored' ? 0.55 : 1.0;
       const flatDir = new THREE.Vector3(knockbackDir.x, 0, knockbackDir.z);
       if (flatDir.lengthSq() > 0.0001) flatDir.normalize();
-      z.knockbackVel.x += flatDir.x * knockbackForce * kbScale;
-      z.knockbackVel.z += flatDir.z * knockbackForce * kbScale;
+      if (knockbackDist > 0) {
+        const armoredScale = z.type.id === 'armored' ? 0.5 : 1.0;
+        const impulseSpeed = knockbackDist * 10.2 * armoredScale;
+        z.knockbackVel.x = flatDir.x * impulseSpeed;
+        z.knockbackVel.z = flatDir.z * impulseSpeed;
+      } else {
+        const kbScale = z.type.id === 'armored' ? 0.55 : 1.0;
+        z.knockbackVel.x += flatDir.x * knockbackForce * kbScale;
+        z.knockbackVel.z += flatDir.z * knockbackForce * kbScale;
+      }
     }
 
     let killed = false;
@@ -586,8 +606,9 @@ export function createZombieManager({
           updatePathForZombie(z, pPos, hatchOpen);
         }
 
-        const attackDist = Math.max(1.8, z.type.attackRange);
-        const inAttackRange = distPlayerXZ <= attackDist && distPlayerY < 1.85;
+        const attackStartDist = z.type.attackRange ?? 1.85;
+        const attackHitDist = z.type.attackHitRange ?? 2.05;
+        const inAttackRange = distPlayerXZ <= attackStartDist && distPlayerY < 1.85;
 
         // Mevcut hedef düğüm & gizli şaft tırmanışı kontrolü
         let targetNodeId = z.path[z.pathIndex];
@@ -616,7 +637,7 @@ export function createZombieManager({
             (targetNodeId === 'shaft_top' || targetNodeId === 'shaft_bot') &&
             Math.abs((targetNode?.y ?? z.pos.y) - z.pos.y) > 1.0);
 
-        const speedScale = z.slowTimer > 0 ? 0.35 : 1.0;
+        const speedScale = z.slowTimer > 0.15 ? 0.0 : z.slowTimer > 0 ? 0.35 : 1.0;
         let moveVx = 0;
         let moveVz = 0;
         let climbActive = false;
@@ -646,7 +667,7 @@ export function createZombieManager({
               }
             }
           }
-        } else if (!inAttackRange) {
+        } else if (!inAttackRange && !z.attackWindupActive && speedScale > 0) {
           const directChase =
             distPlayerY < 1.4 &&
             ((z.pathIndex >= z.path.length - 1 && distPlayerXZ < 9.5) || distPlayerXZ < 4.5) &&
@@ -706,16 +727,26 @@ export function createZombieManager({
           z.pos.y += (targetY - z.pos.y) * Math.min(1, dt * 16);
         }
 
-        // Yakın saldırı
-        if (inAttackRange && z.attackTimer <= 0 && z.slowTimer <= 0) {
-          z.attackTimer = z.type.attackCooldown;
-          z.attackAnimTimer = 0.35;
-          audio.playZombieAttack();
-          applyPlayerMeleeDamage(z.type.damage);
+        // Yakın saldırı (0.35 sn ön hazırlık -> tam anında 2.05m içinde mi kontrolü)
+        if (z.attackWindupActive) {
+          z.attackWindupTimer -= dt;
+          if (z.attackWindupTimer <= 0) {
+            z.attackWindupActive = false;
+            z.attackWindupTimer = 0;
+            z.attackTimer = z.type.attackCooldown;
+            if (distPlayerXZ <= attackHitDist && distPlayerY < 1.9) {
+              audio.playZombieAttack();
+              applyPlayerMeleeDamage(z.type.damage);
+            }
+          }
+        } else if (inAttackRange && z.attackTimer <= 0 && z.slowTimer <= 0 && !climbActive) {
+          z.attackWindupActive = true;
+          z.attackWindupTimer = z.type.attackWindup ?? 0.35;
+          z.attackAnimTimer = 0.55;
         }
 
         // 3 saniyeden fazla takılan zombiyi en yakın geçerli rota düğümüne kurtar
-        if (!inAttackRange && z.slowTimer <= 0) {
+        if (!inAttackRange && !z.attackWindupActive && z.slowTimer <= 0) {
           if (z.pos.distanceTo(z.stuckAnchor) > 0.45) {
             z.stuckTimer = 0;
             z.stuckAnchor.copy(z.pos);
@@ -752,10 +783,14 @@ export function createZombieManager({
         z.model.leftLegPivot.rotation.x = stride * legAmp;
         z.model.rightLegPivot.rotation.x = -stride * legAmp;
 
-        const attackSwing =
-          z.attackAnimTimer > 0
-            ? Math.sin((1 - z.attackAnimTimer / 0.35) * Math.PI) * 0.9
-            : 0;
+        let attackSwing = 0;
+        if (z.attackWindupActive) {
+          // Ön hazırlıkta kolları yukarı kaldırıp ger
+          const windT = 1 - Math.max(0, z.attackWindupTimer) / (z.type.attackWindup ?? 0.35);
+          attackSwing = -0.95 * Math.sin(windT * Math.PI * 0.5);
+        } else if (z.attackAnimTimer > 0) {
+          attackSwing = Math.sin((1 - z.attackAnimTimer / 0.55) * Math.PI) * 1.05;
+        }
         z.model.leftArmPivot.rotation.x =
           (climbActive ? -1.85 : -1.28) + stride * (climbActive ? 0.5 : 0.22) - attackSwing;
         z.model.rightArmPivot.rotation.x =
@@ -831,11 +866,57 @@ export function createZombieManager({
     scene.remove(zombieGroup, corpseGroup);
   }
 
+  function findMeleeTargets(origin, forward, maxRange, sweepRadius = 0.45, maxHits = 1) {
+    const candidates = [];
+    for (const z of zombies.values()) {
+      const chestX = z.pos.x;
+      const chestY = z.pos.y + 1.08 * z.type.scale;
+      const chestZ = z.pos.z;
+
+      const toX = chestX - origin.x;
+      const toY = chestY - origin.y;
+      const toZ = chestZ - origin.z;
+      const proj = toX * forward.x + toY * forward.y + toZ * forward.z;
+      if (proj < 0.05 || proj > maxRange + z.type.radius * 0.55) continue;
+
+      const closestX = origin.x + forward.x * proj;
+      const closestY = origin.y + forward.y * proj;
+      const closestZ = origin.z + forward.z * proj;
+
+      const perpChest = Math.hypot(chestX - closestX, chestY - closestY, chestZ - closestZ);
+      const headY = z.pos.y + 1.54 * z.type.scale;
+      const perpHead = Math.hypot(chestX - closestX, headY - closestY, chestZ - closestZ);
+      const bestPerp = Math.min(perpChest, perpHead);
+      const effectiveRadius = sweepRadius + z.type.radius * 0.65;
+
+      if (bestPerp > effectiveRadius) continue;
+
+      // Duvar arkasındaki zombiye vurmayı engelle
+      if (!hasDirectPathXZ(origin.x, origin.z, z.pos.x, z.pos.z, Math.min(origin.y - 1.1, z.pos.y), 0.14)) {
+        continue;
+      }
+
+      const isHeadshot = perpHead < perpChest && headY - closestY < 0.22;
+      const hitY = isHeadshot ? headY : chestY;
+      candidates.push({
+        zombieId: z.id,
+        dist: proj,
+        isHeadshot,
+        hitPoint: new THREE.Vector3(closestX, hitY, closestZ),
+        hitNormal: new THREE.Vector3(-forward.x, 0.2, -forward.z).normalize(),
+      });
+    }
+
+    candidates.sort((a, b) => a.dist - b.dist);
+    return candidates.slice(0, maxHits);
+  }
+
   return {
     spawnZombie,
     spawnFromWave,
     spawnBurstFromWave,
     getActiveCount: () => zombies.size,
+    findMeleeTargets,
     resetAndSpawnInitial,
     damageZombie,
     applyExplosionDamage,

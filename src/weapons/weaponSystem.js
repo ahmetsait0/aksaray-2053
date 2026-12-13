@@ -359,42 +359,49 @@ export function createWeaponSystem({
   function resolveMeleeHit() {
     const def = WEAPONS.knife;
     const maxDist = meleeIsHeavy ? def.heavyRange : def.range;
-    const targets = scene.children.filter(
-      (obj) => obj !== camera && !obj.userData.ignoreRaycast
-    );
     const camForward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-    raycaster.far = maxDist;
-    raycaster.set(camera.position, camForward);
-    const hits = raycaster.intersectObjects(targets, true);
-    raycaster.far = 260;
+    const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+    effects.spawnSlashArc?.(camera.position, camForward, camRight, meleeIsHeavy);
 
-    if (hits.length > 0) {
-      const hit = hits[0];
-      const hitNormal = getWorldNormal(hit);
-      const zId = hit.object.userData?.zombieId;
-      if (zId && zombieManager) {
-        const isHeadshot = hit.object.userData?.hitZone === 'head';
-        const dmg = meleeIsHeavy ? def.heavyDamage : def.damage;
-        const res = zombieManager.damageZombie(zId, dmg, {
-          isHeadshot,
-          hitPoint: hit.point,
-          hitNormal,
+    const maxHits = meleeIsHeavy ? 1 : 2;
+    const sweepTargets = zombieManager?.findMeleeTargets
+      ? zombieManager.findMeleeTargets(
+          camera.position,
+          camForward,
+          maxDist,
+          def.sweepRadius ?? 0.45,
+          maxHits
+        )
+      : [];
+
+    if (sweepTargets.length > 0 && zombieManager) {
+      const dmg = meleeIsHeavy ? def.heavyDamage : def.damage;
+      const kbDist = meleeIsHeavy
+        ? (def.heavyKnockbackDist ?? 1.7)
+        : (def.knockbackDist ?? 1.1);
+      const stagger = def.staggerDuration ?? 0.45;
+
+      let anyHit = false;
+      let anyHeadshot = false;
+      let anyArmorHit = false;
+      let anyKill = false;
+
+      for (const target of sweepTargets) {
+        const res = zombieManager.damageZombie(target.zombieId, dmg, {
+          isHeadshot: target.isHeadshot,
+          hitPoint: target.hitPoint,
+          hitNormal: target.hitNormal,
           knockbackDir: camForward,
-          knockbackForce: meleeIsHeavy ? 6.5 : 4.0,
+          knockbackDist: kbDist,
+          staggerDuration: stagger,
+          isMelee: true,
         });
         if (res.hit) {
-          const tier = res.killed
-            ? 'kill'
-            : res.isHeadshot
-              ? 'headshot'
-              : res.isArmorHit
-                ? 'armor'
-                : 'normal';
-          audio.playKnifeHit();
-          if (res.isArmorHit) audio.playArmorHit?.();
-          audio.playZombieHit();
+          anyHit = true;
+          if (res.isHeadshot) anyHeadshot = true;
+          if (res.isArmorHit) anyArmorHit = true;
           if (res.killed) {
-            audio.playKillConfirm?.(res.isHeadshot);
+            anyKill = true;
             onRecordKill?.({
               weaponName: def.name,
               zombieName: res.zombieName,
@@ -403,18 +410,49 @@ export function createWeaponSystem({
               isGrenade: false,
             });
           }
-          audio.playHitmarker(res.isHeadshot);
-          triggerHitFeedback({
-            tier,
-            isHeadshot: res.isHeadshot,
-            isKill: res.killed,
-          });
         }
-      } else {
+      }
+
+      if (anyHit) {
+        const tier = anyKill
+          ? 'kill'
+          : anyHeadshot
+            ? 'headshot'
+            : anyArmorHit
+              ? 'armor'
+              : 'normal';
+        audio.playKnifeHit();
+        if (anyArmorHit) audio.playArmorHit?.();
+        audio.playZombieHit();
+        if (anyKill) audio.playKillConfirm?.(anyHeadshot);
+        audio.playHitmarker(anyHeadshot);
+        triggerHitFeedback({
+          tier,
+          isHeadshot: anyHeadshot,
+          isKill: anyKill,
+        });
+        fpsController.addShake?.(meleeIsHeavy ? 0.085 : 0.048);
+        springZ.vel += 0.65;
+        return;
+      }
+    }
+
+    // Zombi isabet etmediyse yakın duvar/yüzey kontrolü
+    const targets = collectRayTargets();
+    raycaster.far = maxDist;
+    raycaster.set(camera.position, camForward);
+    const hits = raycaster.intersectObjects(targets, true);
+    raycaster.far = 260;
+
+    if (hits.length > 0) {
+      const hit = hits[0];
+      if (!hit.object.userData?.zombieId) {
+        const hitNormal = getWorldNormal(hit);
         effects.spawnImpact(hit.point, hitNormal);
         audio.playKnifeHit();
+        fpsController.addShake?.(0.03);
+        springZ.vel += 0.5;
       }
-      springZ.vel += 0.5;
     }
   }
 
