@@ -1,5 +1,107 @@
 import * as THREE from 'three';
-import { createTurkishFlagTexture } from './landmarks/textures.js';
+
+function createReinforcedConcreteTexture(maxAnisotropy = 8) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#737673';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Kalıp izleri ve kirli beton lekeleri
+  ctx.strokeStyle = 'rgba(40, 42, 40, 0.35)';
+  ctx.lineWidth = 2;
+  for (let y = 0; y < 256; y += 64) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(256, y);
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(32, 34, 30, 0.24)';
+  ctx.fillRect(0, 198, 256, 58);
+  ctx.fillStyle = 'rgba(150, 152, 146, 0.14)';
+  ctx.fillRect(24, 24, 68, 42);
+  ctx.fillRect(148, 96, 82, 54);
+
+  // Çekme ankraj noktaları
+  ctx.fillStyle = 'rgba(28, 30, 28, 0.45)';
+  for (const ax of [48, 128, 208]) {
+    for (const ay of [32, 96, 160, 224]) {
+      ctx.beginPath();
+      ctx.arc(ax, ay, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 1);
+  tex.anisotropy = Math.min(8, maxAnisotropy);
+  return tex;
+}
+
+function createHescoMeshTexture(maxAnisotropy = 8) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#8b7b59';
+  ctx.fillRect(0, 0, 128, 128);
+
+  // Kum dokusu
+  ctx.fillStyle = 'rgba(58, 49, 32, 0.22)';
+  ctx.fillRect(0, 88, 128, 40);
+
+  // Tel kafes ızgara
+  ctx.strokeStyle = 'rgba(52, 56, 58, 0.72)';
+  ctx.lineWidth = 3;
+  for (let i = 0; i <= 128; i += 32) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i, 128);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, i);
+    ctx.lineTo(128, i);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(8, maxAnisotropy);
+  return tex;
+}
+
+function createSandbagTexture(maxAnisotropy = 8) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#756b4d';
+  ctx.fillRect(0, 0, 128, 64);
+
+  ctx.strokeStyle = 'rgba(42, 37, 24, 0.32)';
+  ctx.lineWidth = 2;
+  for (let y = 8; y < 64; y += 10) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(128, y);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#3f3827';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(4, 4, 120, 56);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(8, maxAnisotropy);
+  return tex;
+}
 
 export const KARAKOL_CONFIG = {
   halfSize: 5.2,
@@ -141,18 +243,31 @@ function buildHescoBarriers(scene, colliders, yBase, hescoMat, trimMat) {
 /**
  * Merkez adadaki 2 katlı Uzman Çavuş Karakolunu, 3 kollu anıtı ve çatı mevziisini kurar.
  */
-export function buildKarakol(scene, materials, colliders) {
+export function buildKarakol(scene, materials, colliders, maxAnisotropy = 8) {
   const { floorY, roofBottomY, roofY, stairBounds } = KARAKOL_CONFIG;
-  const wallMat = materials.concrete;
+  const concreteTex = createReinforcedConcreteTexture(maxAnisotropy);
+  const wallMat = new THREE.MeshStandardMaterial({
+    map: concreteTex,
+    bumpMap: concreteTex,
+    bumpScale: 0.04,
+    roughness: 0.88,
+    metalness: 0.06,
+  });
   const trimMat = materials.darkBuilding;
 
+  const hescoTex = createHescoMeshTexture(maxAnisotropy);
   const hescoMat = new THREE.MeshStandardMaterial({
-    color: 0x9c8b68,
-    roughness: 0.9,
-    metalness: 0.05,
+    map: hescoTex,
+    bumpMap: hescoTex,
+    bumpScale: 0.035,
+    roughness: 0.88,
+    metalness: 0.14,
   });
+  const sandbagTex = createSandbagTexture(maxAnisotropy);
   const sandbagMat = new THREE.MeshStandardMaterial({
-    color: 0x7a7052,
+    map: sandbagTex,
+    bumpMap: sandbagTex,
+    bumpScale: 0.03,
     roughness: 0.92,
     metalness: 0.02,
   });
@@ -160,11 +275,6 @@ export function buildKarakol(scene, materials, colliders) {
     color: 0x45533a,
     roughness: 0.8,
     metalness: 0.15,
-  });
-  const flagMat = new THREE.MeshStandardMaterial({
-    map: createTurkishFlagTexture(),
-    side: THREE.DoubleSide,
-    roughness: 0.65,
   });
 
   // 1. Zemin Kat Duvarları (2 geniş kapı: Batı X=-5 ve Kuzey Z=-5; 4 yön ateş mazgalları)
@@ -253,10 +363,6 @@ export function buildKarakol(scene, materials, colliders) {
   flagPole.position.set(-4.35, roofY + 3.1, -4.35);
   flagPole.castShadow = true;
   scene.add(flagPole);
-
-  const flagMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.85), flagMat);
-  flagMesh.position.set(-2.95, roofY + 5.2, -4.35);
-  scene.add(flagMesh);
 
   // 5. Dış HESCO Bariyerleri ve Komuta Masası/Cephane (3 Kollu Anıt streetFurniture.js içindedir)
   buildHescoBarriers(scene, colliders, floorY, hescoMat, trimMat);

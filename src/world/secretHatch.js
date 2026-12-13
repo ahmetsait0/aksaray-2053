@@ -164,6 +164,23 @@ export function buildSecretHatch(scene, materials, colliders, gameState) {
   handleBar.position.set(0, 0.065, sizeZ - 0.26);
   hatchPivot.add(handleBar);
 
+  // Kapak takviye nervürü ve ağır köşe civataları
+  const rib = new THREE.Mesh(
+    new THREE.BoxGeometry(sizeX - 0.24, 0.025, 0.09),
+    materials.lampMetal
+  );
+  rib.position.set(0, 0.042, sizeZ * 0.45);
+  hatchPivot.add(rib);
+
+  const boltGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.035, 6);
+  for (const bx of [-(sizeX / 2 - 0.14), sizeX / 2 - 0.14]) {
+    for (const bz of [0.14, sizeZ - 0.14]) {
+      const bolt = new THREE.Mesh(boltGeo, materials.lampMetal);
+      bolt.position.set(bx, 0.048, bz);
+      hatchPivot.add(bolt);
+    }
+  }
+
   scene.add(hatchPivot);
 
   // 3. Döşeme Kalınlığı Şaft Astarı (Y = -0.65 .. +0.22)
@@ -304,11 +321,18 @@ export function buildSecretHatch(scene, materials, colliders, gameState) {
     openAmount += (target - openAmount) * (1 - Math.exp(-10 * dt));
     hatchPivot.rotation.x = -openAmount * Math.PI * 0.56;
 
-    lampPulse += dt * (isOpen ? 2.8 : 4.2);
-    const pulse = 0.72 + 0.28 * Math.sin(lampPulse);
-    statusLampMat.color.setHex(isOpen ? 0x3cff7a : 0xff2b22);
-    statusLampMat.emissive.setHex(isOpen ? 0x22e060 : 0xff1e16);
-    statusLampMat.emissiveIntensity = (isOpen ? 2.2 : 2.8) * pulse;
+    // Kapalıyken yeşil-güvenli (sabit), açıkken yanıp sönen kırmızı-tehlike
+    lampPulse += dt * (isOpen ? 7.5 : 1.5);
+    if (isOpen) {
+      const blinkOn = Math.sin(lampPulse) > 0;
+      statusLampMat.color.setHex(0xff2b22);
+      statusLampMat.emissive.setHex(0xff1e16);
+      statusLampMat.emissiveIntensity = blinkOn ? 3.4 : 0.25;
+    } else {
+      statusLampMat.color.setHex(0x3cff7a);
+      statusLampMat.emissive.setHex(0x22e060);
+      statusLampMat.emissiveIntensity = 2.0 + 0.25 * Math.sin(lampPulse);
+    }
   }
 
   function isInsideOpenShaft(x, z) {

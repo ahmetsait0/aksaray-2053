@@ -6,6 +6,29 @@ import * as THREE from 'three';
  * 2) İlk Yardım Çantası (dalga başına 1 kez +50 HP / +25 AP)
  */
 const AMMO_COOLDOWN_SEC = 15;
+
+function createMilitaryLabelTexture(bg, border, textColor, line1, line2) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 96;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 256, 96);
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 4;
+  ctx.strokeRect(4, 4, 248, 88);
+  ctx.fillStyle = textColor;
+  ctx.font = 'bold 24px monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(line1, 128, 34);
+  ctx.font = 'bold 16px monospace';
+  ctx.fillText(line2, 128, 66);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export function buildSupplyStations(scene, materials, colliders, gameState) {
   const floorY = 0.22;
   const group = new THREE.Group();
@@ -70,6 +93,21 @@ export function buildSupplyStations(scene, materials, colliders, gameState) {
   ammoBand.position.y = 0.43;
   ammoCrate.add(ammoBand);
 
+  const ammoStencilMat = new THREE.MeshStandardMaterial({
+    map: createMilitaryLabelTexture('#334028', '#d9a12e', '#f2cf66', '7.62 / 9MM', 'MUHIMMAT • BOMBA'),
+    roughness: 0.6,
+  });
+  const ammoLabel = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.28), ammoStencilMat);
+  ammoLabel.position.set(0, 0.25, -0.325);
+  ammoLabel.rotation.y = Math.PI;
+  ammoCrate.add(ammoLabel);
+
+  for (const lx of [-0.38, 0.38]) {
+    const latch = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.04), materials.lampMetal);
+    latch.position.set(lx, 0.56, -0.34);
+    ammoCrate.add(latch);
+  }
+
   for (const nx of [-0.3, -0.15, 0]) {
     const miniNade = new THREE.Mesh(
       new THREE.CylinderGeometry(0.036, 0.034, 0.09, 8),
@@ -117,6 +155,15 @@ export function buildSupplyStations(scene, materials, colliders, gameState) {
   );
   medHandle.position.set(0, 0.15, -0.23);
   medKit.add(medHandle);
+
+  const medStencilMat = new THREE.MeshStandardMaterial({
+    map: createMilitaryLabelTexture('#dfe7e2', '#c62828', '#b71c1c', 'ASKERI SIHHİYE', 'ILK YARDIM +50HP'),
+    roughness: 0.45,
+  });
+  const medLabel = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.15), medStencilMat);
+  medLabel.position.set(0, 0.11, -0.225);
+  medLabel.rotation.y = Math.PI;
+  medKit.add(medLabel);
 
   const medLed = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.03), medReadyMat);
   medLed.position.set(0.22, 0.23, -0.18);
