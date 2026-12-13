@@ -100,24 +100,27 @@ export function addCyl(
 export function createMuzzleFlash(colorHex = 0xffbe55) {
   const group = new THREE.Group();
   const finMat = new THREE.MeshBasicMaterial({
-    color: colorHex,
+    color: new THREE.Color(colorHex).multiplyScalar(1.95),
     transparent: true,
     opacity: 0.94,
     side: THREE.DoubleSide,
     depthWrite: false,
+    toneMapped: false,
   });
   const haloMat = new THREE.MeshBasicMaterial({
-    color: 0xff8b24,
+    color: new THREE.Color(0xff8b24).multiplyScalar(1.55),
     transparent: true,
     opacity: 0.62,
     side: THREE.DoubleSide,
     depthWrite: false,
+    toneMapped: false,
   });
   const coreMat = new THREE.MeshBasicMaterial({
-    color: 0xfff9db,
+    color: new THREE.Color(0xfff9db).multiplyScalar(2.6),
     transparent: true,
     opacity: 0.98,
     depthWrite: false,
+    toneMapped: false,
   });
 
   const finGeo = new THREE.PlaneGeometry(0.15, 0.042);

@@ -80,6 +80,10 @@ export function createWeaponSystem({
 
   // Silahların duvarlara girmesini tamamen engelleyen ön plan sahnesi
   const weaponScene = new THREE.Scene();
+  if (engine.envMap) {
+    weaponScene.environment = engine.envMap;
+    weaponScene.environmentIntensity = 0.85;
+  }
   const weaponCamera = new THREE.PerspectiveCamera(
     56,
     window.innerWidth / window.innerHeight,

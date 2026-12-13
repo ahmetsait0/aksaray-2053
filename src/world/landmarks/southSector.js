@@ -128,6 +128,19 @@ function buildSingleGlassTower(
     );
     spire.position.set(cx + 0.4, h + 5.2, cz - 0.3);
     scene.add(spire);
+
+    // Kule tepesi kırmızı uçak uyarı ışığı (seçici Bloom ile gökyüzünde parlar)
+    const aviationBeacon = new THREE.Mesh(
+      new THREE.SphereGeometry(0.32, 10, 8),
+      new THREE.MeshStandardMaterial({
+        color: 0xff2a22,
+        emissive: 0xff1e16,
+        emissiveIntensity: 3.4,
+        roughness: 0.2,
+      })
+    );
+    aviationBeacon.position.set(cx + 0.4, h + 7.55, cz - 0.3);
+    scene.add(aviationBeacon);
   }
 }
 

@@ -10,6 +10,7 @@ export function createHud({
   onRestart,
   onVolumeChange,
   onSensitivityChange,
+  onGraphicsQualityChange,
 }) {
   const hudEl = document.getElementById('hud');
   const fpsEl = document.getElementById('stat-fps');
@@ -68,6 +69,27 @@ export function createHud({
   const sensLabel = document.getElementById('pause-sens-label');
   const pauseVolSlider = document.getElementById('pause-volume-slider');
   const pauseVolLabel = document.getElementById('pause-volume-label');
+  const qualityGroupEl = document.getElementById('pause-quality-group');
+  const qualityLabelEl = document.getElementById('pause-quality-label');
+  const qualityHintEl = document.getElementById('pause-quality-hint');
+  const qualityButtons = qualityGroupEl
+    ? Array.from(qualityGroupEl.querySelectorAll('.quality-btn'))
+    : [];
+
+  const QUALITY_UI_META = {
+    low: {
+      label: 'DÜŞÜK',
+      hint: 'Bloom kapalı • Gölge kapalı • Maksimum FPS',
+    },
+    medium: {
+      label: 'ORTA',
+      hint: 'Bloom açık • 1024px gölge • Dengeli kül efekti',
+    },
+    high: {
+      label: 'YÜKSEK',
+      hint: 'Bloom açık • 2048px yumuşak gölge • Tam kül efekti',
+    },
+  };
 
   const gameOverEl = document.getElementById('gameover-overlay');
   const goCharEl = document.getElementById('go-character');
@@ -123,6 +145,16 @@ export function createHud({
     onVolumeChange?.(Math.max(0, Math.min(1, pct / 100)));
   }
 
+  function handleQualityClick(e) {
+    const btn = e.target instanceof Element ? e.target.closest('.quality-btn') : null;
+    if (!btn) return;
+    e.stopPropagation();
+    const level = btn.getAttribute('data-quality');
+    if (level) {
+      onGraphicsQualityChange?.(level);
+    }
+  }
+
   function syncSettingsUI() {
     if (sensSlider) {
       const sVal = gameState.settings?.sensitivity ?? 1.0;
@@ -134,6 +166,15 @@ export function createHud({
       pauseVolSlider.value = String(pct);
       pauseVolLabel.textContent = `${pct}%`;
     }
+    const q = gameState.settings?.graphicsQuality || 'medium';
+    const meta = QUALITY_UI_META[q] || QUALITY_UI_META.medium;
+    if (qualityLabelEl) qualityLabelEl.textContent = meta.label;
+    if (qualityHintEl) qualityHintEl.textContent = meta.hint;
+    for (const btn of qualityButtons) {
+      const active = btn.getAttribute('data-quality') === q;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
   }
 
   overlayEl.addEventListener('click', handleBackdropClick);
@@ -143,6 +184,7 @@ export function createHud({
   returnMenuBtn.addEventListener('click', handleReturnMenu);
   sensSlider?.addEventListener('input', handleSensInput);
   pauseVolSlider?.addEventListener('input', handlePauseVolInput);
+  qualityGroupEl?.addEventListener('click', handleQualityClick);
   goRestartBtn?.addEventListener('click', handleRestart);
   goMenuBtn?.addEventListener('click', handleReturnMenu);
 
@@ -371,6 +413,7 @@ export function createHud({
     returnMenuBtn.removeEventListener('click', handleReturnMenu);
     sensSlider?.removeEventListener('input', handleSensInput);
     pauseVolSlider?.removeEventListener('input', handlePauseVolInput);
+    qualityGroupEl?.removeEventListener('click', handleQualityClick);
     goRestartBtn?.removeEventListener('click', handleRestart);
     goMenuBtn?.removeEventListener('click', handleReturnMenu);
   }

@@ -68,14 +68,14 @@ export function createWorldMaterials() {
     }),
     starGlow: new THREE.MeshStandardMaterial({
       color: 0xffe4a8,
-      emissive: 0xd99b2e,
-      emissiveIntensity: 0.85,
-      roughness: 0.3,
+      emissive: 0xe69f2e,
+      emissiveIntensity: 1.35,
+      roughness: 0.28,
     }),
     ledGlow: new THREE.MeshStandardMaterial({
       color: 0xeaf6ff,
       emissive: 0xcbe8ff,
-      emissiveIntensity: 1.4,
+      emissiveIntensity: 1.9,
       roughness: 0.2,
     }),
     ledOff: new THREE.MeshStandardMaterial({
@@ -84,8 +84,9 @@ export function createWorldMaterials() {
     }),
     glassTower: new THREE.MeshStandardMaterial({
       color: 0x3b8ea5,
-      roughness: 0.22,
-      metalness: 0.45,
+      roughness: 0.18,
+      metalness: 0.52,
+      envMapIntensity: 1.45,
     }),
     towerTrim: new THREE.MeshStandardMaterial({
       color: 0xc9ced1,

@@ -45,7 +45,10 @@ export function createGrenadeManager({
     roughness: 0.4,
     metalness: 0.75,
   });
-  const blinkMat = new THREE.MeshBasicMaterial({ color: 0xff2a1f });
+  const blinkMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(0xff2a1f).multiplyScalar(2.4),
+    toneMapped: false,
+  });
 
   // 1. El Bombası Havuzu
   const grenadePool = [];
@@ -83,20 +86,22 @@ export function createGrenadeManager({
   const blastPool = [];
   for (let i = 0; i < MAX_BLASTS; i += 1) {
     const blastMat = new THREE.MeshBasicMaterial({
-      color: 0xff6d1f,
+      color: new THREE.Color(0xff6d1f).multiplyScalar(1.9),
       transparent: true,
       opacity: 0.92,
       depthWrite: false,
+      toneMapped: false,
     });
     const blastMesh = new THREE.Mesh(blastGeo, blastMat);
     blastMesh.visible = false;
     nadeGroup.add(blastMesh);
 
     const coreMat = new THREE.MeshBasicMaterial({
-      color: 0xfff0b3,
+      color: new THREE.Color(0xfff0b3).multiplyScalar(2.8),
       transparent: true,
       opacity: 0.95,
       depthWrite: false,
+      toneMapped: false,
     });
     const coreMesh = new THREE.Mesh(coreGeo, coreMat);
     coreMesh.visible = false;

@@ -3,6 +3,7 @@ import './ui/hud.css';
 import './ui/characterSelect.css';
 import { createGameState } from './core/gameState.js';
 import { createEngine } from './core/engine.js';
+import { loadSavedQuality } from './core/atmosphere.js';
 import { createAksarayMap } from './world/aksarayMap.js';
 import { createLootDrops } from './world/lootDrops.js';
 import { createFpsController } from './player/fpsController.js';
@@ -20,7 +21,8 @@ import { createSoundPanel } from './ui/soundPanel.js';
 
 const container = document.getElementById('app');
 const gameState = createGameState();
-const engine = createEngine(container);
+gameState.settings.graphicsQuality = loadSavedQuality();
+const engine = createEngine(container, gameState.settings.graphicsQuality);
 const world = createAksarayMap(engine.scene, gameState);
 
 const soundManager = createSoundManager();
@@ -210,6 +212,11 @@ function setSensitivity(val) {
   gameState.settings.sensitivity = Math.max(0.3, Math.min(2.2, Number(val) || 1));
 }
 
+function setGraphicsQuality(level) {
+  gameState.settings.graphicsQuality = engine.setQuality(level);
+  hud?.syncSettingsUI();
+}
+
 soundPanel = createSoundPanel({
   soundManager,
   weaponAudio,
@@ -289,6 +296,7 @@ hud = createHud({
   onRestart: () => startMatch(selectedCharIndex),
   onVolumeChange: setMasterVolume,
   onSensitivityChange: setSensitivity,
+  onGraphicsQualityChange: setGraphicsQuality,
 });
 
 window.addEventListener('keydown', (e) => {
@@ -335,6 +343,7 @@ function animate(now) {
       Math.sin(menuOrbitAngle) * 35
     );
     engine.camera.lookAt(0, 3.2, 0);
+    engine.updateAtmosphere(dt, engine.camera.position.y, engine.camera.position);
     charSelect.update(dt);
     world.update?.(dt);
   } else if (gameState.phase === 'playing' && gameState.isLocked) {
@@ -371,6 +380,7 @@ function animate(now) {
     });
     navigation.updateDebug(gameState.world.hatchOpen);
     world.update?.(dt);
+    engine.updateAtmosphere(dt, gameState.player.position.y, gameState.player.position);
     syncAudioListener(engine.camera);
     soundManager.updateEnvironment(gameState.player.position.y);
     hud.update(dt);

@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --hud-bg: rgba(14, 19, 24, 0.72);
   --hud-border: rgba(154, 178, 152, 0.28);
   --hud-text: #d8e1d5;
@@ -1236,6 +1237,48 @@ kbd {
   cursor: pointer;
 }
 
+.quality-segmented {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.quality-btn {
+  min-block-size: 34px;
+  padding: 6px 8px;
+  border: 1px solid rgba(154, 178, 152, 0.28);
+  background: rgba(20, 27, 34, 0.84);
+  color: var(--hud-muted);
+  font-family: var(--hud-font);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.quality-btn:hover {
+  border-color: rgba(229, 169, 60, 0.65);
+  color: #f4f7f2;
+}
+
+.quality-btn:focus-visible {
+  outline: 2px solid var(--hud-amber);
+  outline-offset: 2px;
+}
+
+.quality-btn.is-active {
+  border-color: var(--hud-amber);
+  background: rgba(229, 169, 60, 0.2);
+  color: #fff3d6;
+}
+
+.pause-setting-hint {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--hud-muted);
+}
+
 #gameover-overlay {
   position: fixed;
   inset: 0;
@@ -1306,7 +1349,8 @@ kbd {
   .ch-tick,
   #crosshair,
   #pause-overlay,
-  #start-btn {
+  #start-btn,
+  .quality-btn {
     transition: none;
   }
 }

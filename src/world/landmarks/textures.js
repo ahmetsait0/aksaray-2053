@@ -332,8 +332,9 @@ export function createLandmarkAssets(materials) {
   return {
     eforGlassMat: new THREE.MeshStandardMaterial({
       map: towerGlassTex,
-      roughness: 0.18,
-      metalness: 0.45,
+      roughness: 0.16,
+      metalness: 0.52,
+      envMapIntensity: 1.55,
     }),
     eforMullionMat: new THREE.MeshStandardMaterial({
       color: 0x9aa3a8,

@@ -255,6 +255,31 @@
         </p>
 
         <div class="pause-settings">
+          <div class="pause-setting-row">
+            <span id="pause-quality-heading" class="pause-setting-head">
+              <span>GRAFİK KALİTESİ</span>
+              <strong id="pause-quality-label">ORTA</strong>
+            </span>
+            <div
+              id="pause-quality-group"
+              class="quality-segmented"
+              role="group"
+              aria-labelledby="pause-quality-heading"
+            >
+              <button type="button" class="quality-btn" data-quality="low" aria-pressed="false">
+                Düşük
+              </button>
+              <button type="button" class="quality-btn is-active" data-quality="medium" aria-pressed="true">
+                Orta
+              </button>
+              <button type="button" class="quality-btn" data-quality="high" aria-pressed="false">
+                Yüksek
+              </button>
+            </div>
+            <span id="pause-quality-hint" class="pause-setting-hint">
+              Bloom açık • 1024px gölge • Dengeli kül efekti
+            </span>
+          </div>
           <label class="pause-setting-row" for="pause-sens-slider">
             <span class="pause-setting-head">
               <span>FARE HASSASİYETİ</span>

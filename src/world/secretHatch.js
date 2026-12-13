@@ -100,6 +100,12 @@ export function buildSecretHatch(scene, materials, colliders, gameState) {
     map: createPlaqueTexture(),
     roughness: 0.45,
   });
+  const statusLampMat = new THREE.MeshStandardMaterial({
+    color: 0xff2b22,
+    emissive: 0xff2218,
+    emissiveIntensity: 2.6,
+    roughness: 0.25,
+  });
 
   // 1. Zemin Kat Sarı-Siyah Çelik Çerçeve Yakası (Y = 0.22)
   const collarH = 0.08;
@@ -115,6 +121,21 @@ export function buildSecretHatch(scene, materials, colliders, gameState) {
   makeCollar(sizeX + frameT * 2, frameT, cx, maxZ + frameT / 2);
   makeCollar(frameT, sizeZ, minX - frameT / 2, cz);
   makeCollar(frameT, sizeZ, maxX + frameT / 2, cz);
+
+  // Kırmızı (kapalı) / Yeşil (açık) durum uyarı lambası
+  const lampPost = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 0.22, 0.14),
+    darkSteelMat
+  );
+  lampPost.position.set(maxX + frameT * 0.5, 0.22 + 0.11, minZ - frameT * 0.5);
+  scene.add(lampPost);
+
+  const statusLamp = new THREE.Mesh(
+    new THREE.SphereGeometry(0.065, 10, 8),
+    statusLampMat
+  );
+  statusLamp.position.set(maxX + frameT * 0.5, 0.22 + 0.25, minZ - frameT * 0.5);
+  scene.add(statusLamp);
 
   // 2. Menteşeli Ağır Çelik Bakım Kapağı (pivot Kuzey kenarda Z = minZ)
   const hatchPivot = new THREE.Group();
@@ -215,6 +236,7 @@ export function buildSecretHatch(scene, materials, colliders, gameState) {
 
   // Animasyon ve etkileşim durumu
   let openAmount = gameState.world.hatchOpen ? 1 : 0;
+  let lampPulse = 0;
 
   const camDir = new THREE.Vector3();
   const toTarget = new THREE.Vector3();
@@ -277,9 +299,16 @@ export function buildSecretHatch(scene, materials, colliders, gameState) {
   }
 
   function update(dt) {
-    const target = gameState.world.hatchOpen ? 1 : 0;
+    const isOpen = Boolean(gameState.world.hatchOpen);
+    const target = isOpen ? 1 : 0;
     openAmount += (target - openAmount) * (1 - Math.exp(-10 * dt));
     hatchPivot.rotation.x = -openAmount * Math.PI * 0.56;
+
+    lampPulse += dt * (isOpen ? 2.8 : 4.2);
+    const pulse = 0.72 + 0.28 * Math.sin(lampPulse);
+    statusLampMat.color.setHex(isOpen ? 0x3cff7a : 0xff2b22);
+    statusLampMat.emissive.setHex(isOpen ? 0x22e060 : 0xff1e16);
+    statusLampMat.emissiveIntensity = (isOpen ? 2.2 : 2.8) * pulse;
   }
 
   function isInsideOpenShaft(x, z) {

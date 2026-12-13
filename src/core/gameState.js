@@ -10,6 +10,7 @@ export function createGameState() {
     settings: {
       sensitivity: 1.0,
       volume: 0.38,
+      graphicsQuality: 'medium',
     },
     wave: {
       number: 1,

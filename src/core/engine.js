@@ -1,109 +1,190 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { Pass } from 'three/addons/postprocessing/Pass.js';
+import {
+  createAtmosphere,
+  loadSavedQuality,
+  normalizeQuality,
+  QUALITY_PRESETS,
+  saveQuality,
+} from './atmosphere.js';
 
 /**
- * 2053 hafif puslu gün batımı / kapalı gökyüzü kubbesi oluşturur.
+ * Silah ön plan sahnesini HDR render buffer üzerine derinlik temizleyerek çizer.
+ * Böylece namlu alevi de seçici Bloom ve ACESFilmic tonlamadan doğal şekilde yararlanır.
  */
-function createSkyDome() {
-  const skyGeo = new THREE.SphereGeometry(220, 24, 16);
-  const skyMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    uniforms: {
-      topColor: { value: new THREE.Color(0x2b3644) },
-      midColor: { value: new THREE.Color(0x5d6169) },
-      horizonColor: { value: new THREE.Color(0x9e7b5e) },
-    },
-    vertexShader: `
-      varying vec3 vWorldPos;
-      void main() {
-        vec4 worldPos = modelMatrix * vec4(position, 1.0);
-        vWorldPos = worldPos.xyz;
-        gl_Position = projectionMatrix * viewMatrix * worldPos;
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 topColor;
-      uniform vec3 midColor;
-      uniform vec3 horizonColor;
-      varying vec3 vWorldPos;
-      void main() {
-        float h = normalize(vWorldPos).y;
-        float t1 = smoothstep(-0.08, 0.22, h);
-        float t2 = smoothstep(0.18, 0.78, h);
-        vec3 col = mix(horizonColor, midColor, t1);
-        col = mix(col, topColor, t2);
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `,
-  });
-  return new THREE.Mesh(skyGeo, skyMat);
+class OverlayPass extends Pass {
+  constructor(getOverlayFn) {
+    super();
+    this.getOverlayFn = getOverlayFn;
+    this.needsSwap = false;
+  }
+
+  render(renderer, _writeBuffer, readBuffer) {
+    const fn = this.getOverlayFn();
+    if (!fn) return;
+    renderer.setRenderTarget(this.renderToScreen ? null : readBuffer);
+    renderer.clearDepth();
+    fn(renderer);
+  }
 }
 
 /**
- * Three.js renderer, kamera ve 2053 puslu gün batımı atmosferini kurar.
+ * Three.js sinematik renderer, kamera, 2053 atmosferi, seçici Bloom ve Grafik Kalitesi yöneticisi.
  */
-export function createEngine(container) {
+export function createEngine(container, initialQuality = loadSavedQuality()) {
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.1;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
   renderer.autoClear = false;
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const fogColor = new THREE.Color(0x6e6660);
-  scene.background = fogColor;
-  scene.fog = new THREE.Fog(0x6e6660, 58, 205);
-  const skyDome = createSkyDome();
-  skyDome.userData.ignoreRaycast = true;
-  scene.add(skyDome);
 
   const camera = new THREE.PerspectiveCamera(
     75,
     window.innerWidth / window.innerHeight,
     0.1,
-    320
+    480
   );
   camera.rotation.order = 'YXZ';
   // Kamera sahneye eklenmeli ki çocuk nesneleri (taktik fener) sahnede ışık üretsin
   scene.add(camera);
 
-  const hemiLight = new THREE.HemisphereLight(0xb2bfd0, 0x4f4338, 0.72);
-  scene.add(hemiLight);
+  const atmosphere = createAtmosphere(scene, renderer);
 
-  const sunLight = new THREE.DirectionalLight(0xffcfa0, 1.35);
-  sunLight.position.set(-65, 58, 45);
-  sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(2048, 2048);
-  sunLight.shadow.camera.near = 10;
-  sunLight.shadow.camera.far = 230;
-  const frustum = 105;
-  sunLight.shadow.camera.left = -frustum;
-  sunLight.shadow.camera.right = frustum;
-  sunLight.shadow.camera.top = frustum;
-  sunLight.shadow.camera.bottom = -frustum;
-  sunLight.shadow.bias = -0.0004;
-  sunLight.shadow.normalBias = 0.03;
-  scene.add(sunLight);
+  let overlayRenderer = null;
+  let composer = null;
+  let bloomPass = null;
+  let useComposer = true;
+  let currentQuality = normalizeQuality(initialQuality);
+  let activeSamples = -1;
+  let lastShadowsEnabled = true;
+
+  function buildComposer(samples) {
+    if (composer) {
+      composer.dispose();
+      composer = null;
+    }
+
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const pr = renderer.getPixelRatio();
+    const supportsMsaa = renderer.capabilities.isWebGL2;
+    const rtSamples = supportsMsaa ? samples : 0;
+
+    const renderTarget = new THREE.WebGLRenderTarget(
+      Math.max(1, Math.floor(width * pr)),
+      Math.max(1, Math.floor(height * pr)),
+      {
+        type: THREE.HalfFloatType,
+        samples: rtSamples,
+      }
+    );
+
+    composer = new EffectComposer(renderer, renderTarget);
+    composer.setPixelRatio(pr);
+    composer.setSize(width, height);
+
+    const renderPass = new RenderPass(scene, camera);
+    const overlayPass = new OverlayPass(() => overlayRenderer);
+    bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(width, height),
+      0.38, // strength
+      0.45, // radius
+      0.85  // threshold — yalnızca parlak ışık kaynakları parlasın
+    );
+    const outputPass = new OutputPass();
+
+    composer.addPass(renderPass);
+    composer.addPass(overlayPass);
+    composer.addPass(bloomPass);
+    composer.addPass(outputPass);
+    activeSamples = rtSamples;
+  }
+
+  function refreshSceneMaterialsForShadows() {
+    const updated = new Set();
+    scene.traverse((obj) => {
+      if (!obj.material) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (m && !updated.has(m)) {
+          updated.add(m);
+          m.needsUpdate = true;
+        }
+      }
+    });
+  }
+
+  function setQuality(level, { persist = true } = {}) {
+    const safe = normalizeQuality(level);
+    currentQuality = persist ? saveQuality(safe) : safe;
+    const preset = QUALITY_PRESETS[currentQuality];
+
+    const pr = Math.min(window.devicePixelRatio || 1, preset.maxPixelRatio);
+    renderer.setPixelRatio(pr);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    const shadowsChanged = lastShadowsEnabled !== preset.shadowsEnabled;
+    lastShadowsEnabled = preset.shadowsEnabled;
+    renderer.shadowMap.enabled = preset.shadowsEnabled;
+
+    atmosphere.setQuality(currentQuality);
+
+    if (shadowsChanged) {
+      renderer.shadowMap.needsUpdate = true;
+      refreshSceneMaterialsForShadows();
+    }
+
+    useComposer = preset.bloomEnabled;
+    if (useComposer) {
+      const targetSamples = renderer.capabilities.isWebGL2
+        ? preset.composerSamples
+        : 0;
+      if (!composer || activeSamples !== targetSamples) {
+        buildComposer(preset.composerSamples);
+      } else {
+        composer.setPixelRatio(pr);
+        composer.setSize(window.innerWidth, window.innerHeight);
+      }
+    }
+
+    return currentQuality;
+  }
+
+  function getQuality() {
+    return currentQuality;
+  }
 
   function handleResize() {
-    camera.aspect = window.innerWidth / window.innerHeight;
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setSize(width, height);
+    if (composer) {
+      composer.setSize(width, height);
+    }
   }
 
   window.addEventListener('resize', handleResize);
 
-  let overlayRenderer = null;
-
   function setOverlayRenderer(fn) {
     overlayRenderer = fn;
+  }
+
+  function updateAtmosphere(dt, referenceY, focusPos) {
+    atmosphere.update(dt, referenceY, focusPos);
   }
 
   function precompile() {
@@ -111,6 +192,12 @@ export function createEngine(container) {
   }
 
   function render() {
+    if (useComposer && composer) {
+      composer.render();
+      return;
+    }
+
+    renderer.setRenderTarget(null);
     renderer.clear();
     renderer.render(scene, camera);
     if (overlayRenderer) {
@@ -121,14 +208,26 @@ export function createEngine(container) {
 
   function dispose() {
     window.removeEventListener('resize', handleResize);
+    if (composer) {
+      composer.dispose();
+      composer = null;
+    }
+    atmosphere.dispose();
     renderer.dispose();
   }
+
+  // Başlangıç kalitesini hemen uygula (kayıtlı ayar yoksa varsayılan: Orta)
+  setQuality(currentQuality, { persist: false });
 
   return {
     scene,
     camera,
     renderer,
+    envMap: atmosphere.envMap,
     setOverlayRenderer,
+    setQuality,
+    getQuality,
+    updateAtmosphere,
     precompile,
     render,
     dispose,
