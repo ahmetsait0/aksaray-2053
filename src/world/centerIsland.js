@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyPlanarWorldUVs, applyRingCurbUVs } from './textures.js';
 
 export const CENTER_ISLAND_RADIUS = 9.0;
 export const CENTER_ISLAND_HEIGHT = 0.22;
@@ -104,7 +105,8 @@ export function buildCenterIsland(scene, materials, colliders, shaftHole = null)
     curveSegments: 36,
   });
   curbGeo.rotateX(-Math.PI / 2);
-  const curbRing = new THREE.Mesh(curbGeo, materials.curb);
+  applyRingCurbUVs(curbGeo, CENTER_ISLAND_RADIUS, 2.4);
+  const curbRing = new THREE.Mesh(curbGeo, materials.curbPainted);
   curbRing.receiveShadow = true;
   scene.add(curbRing);
 
@@ -126,6 +128,7 @@ export function buildCenterIsland(scene, materials, colliders, shaftHole = null)
     curveSegments: 36,
   });
   platGeo.rotateX(-Math.PI / 2);
+  applyPlanarWorldUVs(platGeo, 3.2, 3.2);
   const platform = new THREE.Mesh(platGeo, materials.sidewalk);
   platform.receiveShadow = true;
   scene.add(platform);

@@ -1,4 +1,12 @@
 import * as THREE from 'three';
+import { applyBoxWorldUVs } from './textures.js';
+import {
+  buildPortalBanners,
+  buildTunnelEmergencyLights,
+  buildUnderpassCableBarriers,
+  buildUpperRoadMarkings,
+  buildWallEmblems,
+} from './underpassDetails.js';
 
 export const UNDERPASS_CONFIG = {
   tunnelHalfX: 26,
@@ -31,25 +39,38 @@ function addCrosswalk(scene, materials, x, z, alongZ, stripeCount = 7) {
   const stripeGeo = alongZ
     ? new THREE.BoxGeometry(2.8, 0.02, 0.55)
     : new THREE.BoxGeometry(0.55, 0.02, 2.8);
-  const mesh = new THREE.InstancedMesh(
-    stripeGeo,
-    materials.roadMarkWhite,
-    stripeCount
-  );
+
+  const whiteIndices = [];
+  const yellowIndices = [];
+  for (let i = 0; i < stripeCount; i++) {
+    if (i % 2 === 0) whiteIndices.push(i);
+    else yellowIndices.push(i);
+  }
+
   const dummy = new THREE.Object3D();
   const halfSpan = ((stripeCount - 1) * 1.25) / 2;
-  for (let i = 0; i < stripeCount; i++) {
-    const offset = -halfSpan + i * 1.25;
-    dummy.position.set(
-      alongZ ? x : x + offset,
-      0.025,
-      alongZ ? z + offset : z
-    );
-    dummy.updateMatrix();
-    mesh.setMatrixAt(i, dummy.matrix);
-  }
-  mesh.instanceMatrix.needsUpdate = true;
-  scene.add(mesh);
+
+  const buildGroup = (indices, mat) => {
+    if (indices.length === 0) return;
+    const mesh = new THREE.InstancedMesh(stripeGeo, mat, indices.length);
+    indices.forEach((origIdx, k) => {
+      const offset = -halfSpan + origIdx * 1.25;
+      dummy.position.set(
+        alongZ ? x : x + offset,
+        0.028,
+        alongZ ? z + offset : z
+      );
+      dummy.updateMatrix();
+      mesh.setMatrixAt(k, dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.receiveShadow = true;
+    mesh.userData.ignoreRaycast = true;
+    scene.add(mesh);
+  };
+
+  buildGroup(whiteIndices, materials.roadMarkWhite);
+  buildGroup(yellowIndices, materials.roadMarkYellow);
 }
 
 function addTulipMedianLamp(scene, materials, x, yBase) {
@@ -93,7 +114,14 @@ function addBoxWithHole(
   rect,
   hole,
   mat,
-  { minY, maxY, castShadow = false, receiveShadow = true, addCollider = false }
+  {
+    minY,
+    maxY,
+    castShadow = false,
+    receiveShadow = true,
+    addCollider = false,
+    uvTile = null,
+  }
 ) {
   const pieces = [];
   if (!hole) {
@@ -127,7 +155,11 @@ function addBoxWithHole(
     const w = p.maxX - p.minX;
     const d = p.maxZ - p.minZ;
     if (w <= 0.001 || d <= 0.001) continue;
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    const geo = new THREE.BoxGeometry(w, h, d);
+    if (uvTile) {
+      applyBoxWorldUVs(geo, uvTile[0], uvTile[1]);
+    }
+    const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set((p.minX + p.maxX) / 2, cy, (p.minZ + p.maxZ) / 2);
     mesh.castShadow = castShadow;
     mesh.receiveShadow = receiveShadow;
@@ -149,7 +181,13 @@ function addBoxWithHole(
 /**
  * Atatürk Bulvarı + Bediüzzaman Caddesi üst kavşağını ve 2+2 şeritli altgeçidi kurar.
  */
-export function buildIntersection(scene, materials, colliders, shaftHole = null) {
+export function buildIntersection(
+  scene,
+  materials,
+  colliders,
+  shaftHole = null,
+  maxAnisotropy = 8
+) {
   const { tunnelHalfX, rampOuterX, halfWidthZ, depthY, deckBottomY } =
     UNDERPASS_CONFIG;
   const rampSpan = rampOuterX - tunnelHalfX; // 56m
@@ -165,7 +203,7 @@ export function buildIntersection(scene, materials, colliders, shaftHole = null)
   ];
   for (const s of groundSlabs) {
     const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(s.w, s.h, s.d),
+      applyBoxWorldUVs(new THREE.BoxGeometry(s.w, s.h, s.d), 3.2, 3.2),
       materials.sidewalk
     );
     mesh.position.set(s.x, s.y, s.z);
@@ -180,7 +218,7 @@ export function buildIntersection(scene, materials, colliders, shaftHole = null)
     { minX: -tunnelHalfX, maxX: tunnelHalfX, minZ: -halfWidthZ, maxZ: halfWidthZ },
     shaftHole,
     materials.asphalt,
-    { minY: deckBottomY, maxY: 0.0, receiveShadow: true, addCollider: true }
+    { minY: deckBottomY, maxY: 0.0, receiveShadow: true, addCollider: true, uvTile: [6, 6] }
   );
 
   // 2. Üst Asfalt Şeritleri ve Yaya Geçitleri (şaft boşluğu kapatılmaz)
@@ -190,7 +228,7 @@ export function buildIntersection(scene, materials, colliders, shaftHole = null)
     { minX: -11, maxX: 11, minZ: -120, maxZ: 120 },
     shaftHole,
     materials.asphalt,
-    { minY: 0, maxY: 0.025 }
+    { minY: 0, maxY: 0.025, uvTile: [6, 6] }
   );
   addBoxWithHole(
     scene,
@@ -198,7 +236,7 @@ export function buildIntersection(scene, materials, colliders, shaftHole = null)
     { minX: -26, maxX: 26, minZ: -22, maxZ: 22 },
     shaftHole,
     materials.asphalt,
-    { minY: 0, maxY: 0.025 }
+    { minY: 0, maxY: 0.025, uvTile: [6, 6] }
   );
 
   const roads = [
@@ -209,7 +247,7 @@ export function buildIntersection(scene, materials, colliders, shaftHole = null)
   ];
   for (const r of roads) {
     const roadMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(r.w, 0.025, r.d),
+      applyBoxWorldUVs(new THREE.BoxGeometry(r.w, 0.025, r.d), 6, 6),
       materials.asphalt
     );
     roadMesh.position.set(r.x, 0.012, r.z);
@@ -223,17 +261,22 @@ export function buildIntersection(scene, materials, colliders, shaftHole = null)
   addCrosswalk(scene, materials, -26, 13.5, true, 6);
   addCrosswalk(scene, materials, 26, -13.5, true, 6);
   addCrosswalk(scene, materials, 26, 13.5, true, 6);
+  buildUpperRoadMarkings(scene, materials, maxAnisotropy);
 
   // 3. Altgeçit Tünel Tabanı ve Rampalar (Y = -5.5m)
   const tunnelFloor = new THREE.Mesh(
-    new THREE.BoxGeometry(tunnelHalfX * 2, 0.2, halfWidthZ * 2),
+    applyBoxWorldUVs(new THREE.BoxGeometry(tunnelHalfX * 2, 0.2, halfWidthZ * 2), 6, 6),
     materials.asphalt
   );
   tunnelFloor.position.set(0, depthY - 0.1, 0);
   tunnelFloor.receiveShadow = true;
   scene.add(tunnelFloor);
 
-  const rampGeo = new THREE.BoxGeometry(rampLen, 0.2, halfWidthZ * 2);
+  const rampGeo = applyBoxWorldUVs(
+    new THREE.BoxGeometry(rampLen, 0.2, halfWidthZ * 2),
+    6,
+    6
+  );
   const swRamp = new THREE.Mesh(rampGeo, materials.asphalt);
   swRamp.position.set(-54, depthY / 2 - 0.1, 0);
   swRamp.rotation.z = -rampAngle;
@@ -275,9 +318,14 @@ export function buildIntersection(scene, materials, colliders, shaftHole = null)
   dashMesh.instanceMatrix.needsUpdate = true;
   scene.add(dashMesh);
 
-  // 4. İstinat Duvarları, Dikey Nervür Kabartmaları, Aksaray Armaları ve Üst Korkuluklar
+  // 4. İstinat Duvarları, Dikey Oluklu Beton Paneller, Aksaray Armaları ve Üst Korkuluklar
   const wallLength = rampOuterX * 2;
-  const wallGeo = new THREE.BoxGeometry(wallLength, 6.0, 0.5);
+  const wallGeo = applyBoxWorldUVs(
+    new THREE.BoxGeometry(wallLength, 6.0, 0.5),
+    8.0,
+    6.0,
+    { clampSideV: true }
+  );
   for (const side of [-1, 1]) {
     const zWall = side * (halfWidthZ + 0.25);
     const wall = new THREE.Mesh(wallGeo, materials.retainingWall);
@@ -325,49 +373,10 @@ export function buildIntersection(scene, materials, colliders, shaftHole = null)
     });
   }
 
-  // Dikey oluklu beton panel çizgileri (InstancedMesh)
-  const panelXs = [];
-  for (let x = -80; x <= 80; x += 2.5) panelXs.push(x);
-  const panelRibGeo = new THREE.BoxGeometry(0.14, 5.8, 0.08);
-  const panelRibs = new THREE.InstancedMesh(
-    panelRibGeo,
-    materials.concrete,
-    panelXs.length * 2
-  );
-  let idx = 0;
-  for (const x of panelXs) {
-    for (const side of [-1, 1]) {
-      dummy.position.set(x, -2.95, side * (halfWidthZ - 0.02));
-      dummy.rotation.set(0, 0, 0);
-      dummy.updateMatrix();
-      panelRibs.setMatrixAt(idx++, dummy.matrix);
-    }
-  }
-  panelRibs.instanceMatrix.needsUpdate = true;
-  scene.add(panelRibs);
+  // Turkuaz sekizgen Aksaray Belediyesi Selçuklu armaları (duvar içi paneller)
+  buildWallEmblems(scene, UNDERPASS_CONFIG, getUnderpassGroundHeight, maxAnisotropy);
 
-  // Turkuaz Aksaray Belediyesi Selçuklu armaları (duvar içi)
-  const emblemXs = [-64, -44, -14, 14, 44, 64];
-  const emblemGeo = new THREE.CylinderGeometry(0.65, 0.65, 0.08, 8);
-  const emblems = new THREE.InstancedMesh(
-    emblemGeo,
-    materials.emblemTurquoise,
-    emblemXs.length * 2
-  );
-  idx = 0;
-  for (const x of emblemXs) {
-    const floorY = getUnderpassGroundHeight(x, 0, -5);
-    for (const side of [-1, 1]) {
-      dummy.position.set(x, floorY + 1.35, side * (halfWidthZ - 0.04));
-      dummy.rotation.set(Math.PI / 2, 0, 0);
-      dummy.updateMatrix();
-      emblems.setMatrixAt(idx++, dummy.matrix);
-    }
-  }
-  emblems.instanceMatrix.needsUpdate = true;
-  scene.add(emblems);
-
-  // Üst rampa kenar korkulukları (sarı direk + beyaz yatay borular)
+  // Üst rampa kenar korkulukları (sarı direk + taban plakası + beyaz yatay borular)
   const guardPostXs = [];
   for (let x = -81; x <= -27; x += 2.7) guardPostXs.push(x);
   for (let x = 27; x <= 81; x += 2.7) guardPostXs.push(x);
@@ -377,17 +386,29 @@ export function buildIntersection(scene, materials, colliders, shaftHole = null)
     materials.guardrailYellow,
     guardPostXs.length * 2
   );
-  idx = 0;
+  const plateGeo = new THREE.BoxGeometry(0.22, 0.04, 0.22);
+  const guardPlates = new THREE.InstancedMesh(
+    plateGeo,
+    materials.lampMetal,
+    guardPostXs.length * 2
+  );
+  let idx = 0;
   for (const x of guardPostXs) {
     for (const side of [-1, 1]) {
       dummy.position.set(x, 0.56, side * (halfWidthZ + 0.18));
       dummy.rotation.set(0, 0, 0);
       dummy.updateMatrix();
-      guardPosts.setMatrixAt(idx++, dummy.matrix);
+      guardPosts.setMatrixAt(idx, dummy.matrix);
+
+      dummy.position.set(x, 0.08, side * (halfWidthZ + 0.18));
+      dummy.updateMatrix();
+      guardPlates.setMatrixAt(idx, dummy.matrix);
+      idx += 1;
     }
   }
   guardPosts.instanceMatrix.needsUpdate = true;
-  scene.add(guardPosts);
+  guardPlates.instanceMatrix.needsUpdate = true;
+  scene.add(guardPosts, guardPlates);
 
   const railGeo = new THREE.CylinderGeometry(0.035, 0.035, rampSpan, 6);
   for (const cx of [-54, 54]) {
@@ -401,23 +422,33 @@ export function buildIntersection(scene, materials, colliders, shaftHole = null)
     }
   }
 
-  // 5. Altgeçit Orta Refüjü ve Lale Formlu Aydınlatma Direkleri
+  // 5. Altgeçit Orta Refüjü (kırmızı-beyaz bordür), Gergi Halatları ve Lale Formlu Direkler
   const medianTunnel = new THREE.Mesh(
-    new THREE.BoxGeometry(tunnelHalfX * 2, 0.28, 1.1),
-    materials.curb
+    applyBoxWorldUVs(new THREE.BoxGeometry(tunnelHalfX * 2, 0.28, 1.1), 2.4, 0.28, {
+      clampSideV: true,
+    }),
+    materials.curbPainted
   );
   medianTunnel.position.set(0, depthY + 0.14, 0);
+  medianTunnel.receiveShadow = true;
   scene.add(medianTunnel);
 
-  const medianRampGeo = new THREE.BoxGeometry(rampLen, 0.28, 1.1);
-  const swMedian = new THREE.Mesh(medianRampGeo, materials.curb);
+  const medianRampGeo = applyBoxWorldUVs(
+    new THREE.BoxGeometry(rampLen, 0.28, 1.1),
+    2.4,
+    0.28,
+    { clampSideV: true }
+  );
+  const swMedian = new THREE.Mesh(medianRampGeo, materials.curbPainted);
   swMedian.position.set(-54, depthY / 2 + 0.14, 0);
   swMedian.rotation.z = -rampAngle;
+  swMedian.receiveShadow = true;
   scene.add(swMedian);
 
-  const neMedian = new THREE.Mesh(medianRampGeo, materials.curb);
+  const neMedian = new THREE.Mesh(medianRampGeo, materials.curbPainted);
   neMedian.position.set(54, depthY / 2 + 0.14, 0);
   neMedian.rotation.z = rampAngle;
+  neMedian.receiveShadow = true;
   scene.add(neMedian);
 
   // Orta refüj sarı dikmeleri (tünel + rampalar)
@@ -438,6 +469,8 @@ export function buildIntersection(scene, materials, colliders, shaftHole = null)
   });
   mPosts.instanceMatrix.needsUpdate = true;
   scene.add(mPosts);
+
+  buildUnderpassCableBarriers(scene, materials, UNDERPASS_CONFIG, getUnderpassGroundHeight);
 
   // Refüj alçak çarpışma hacmi (tünel ve rampalar boyunca, üzerinden Space ile atlanabilir)
   colliders.push({
@@ -504,7 +537,7 @@ export function buildIntersection(scene, materials, colliders, shaftHole = null)
       const northLen = shaftHole.minZ - (-halfWidthZ + 0.1);
       if (northLen > 0.2) {
         const nRib = new THREE.Mesh(
-          new THREE.BoxGeometry(1.7, 0.34, northLen),
+          applyBoxWorldUVs(new THREE.BoxGeometry(1.7, 0.34, northLen), 4.0, 4.0),
           materials.ribWhite
         );
         nRib.position.set(rx, deckBottomY - 0.17, (-halfWidthZ + 0.1 + shaftHole.minZ) / 2);
@@ -513,7 +546,7 @@ export function buildIntersection(scene, materials, colliders, shaftHole = null)
       const southLen = halfWidthZ - 0.1 - shaftHole.maxZ;
       if (southLen > 0.2) {
         const sRib = new THREE.Mesh(
-          new THREE.BoxGeometry(1.7, 0.34, southLen),
+          applyBoxWorldUVs(new THREE.BoxGeometry(1.7, 0.34, southLen), 4.0, 4.0),
           materials.ribWhite
         );
         sRib.position.set(rx, deckBottomY - 0.17, (shaftHole.maxZ + halfWidthZ - 0.1) / 2);
@@ -521,7 +554,7 @@ export function buildIntersection(scene, materials, colliders, shaftHole = null)
       }
     } else {
       const rib = new THREE.Mesh(
-        new THREE.BoxGeometry(1.7, 0.34, halfWidthZ * 2 - 0.2),
+        applyBoxWorldUVs(new THREE.BoxGeometry(1.7, 0.34, halfWidthZ * 2 - 0.2), 4.0, 4.0),
         materials.ribWhite
       );
       rib.position.set(rx, deckBottomY - 0.17, 0);
@@ -529,9 +562,28 @@ export function buildIntersection(scene, materials, colliders, shaftHole = null)
     }
   }
 
-  // Tünel yan duvar üstü LED projektörleri (bazıları sönük, bazıları hafifçe titreyen)
+  // Tünel yan duvar üstü LED projektörleri (gövdeler + arızalı titreyenler)
   const ledXs = [];
   for (let x = -22.5; x <= 22.5; x += 4.5) ledXs.push(x);
+  const housingGeo = new THREE.BoxGeometry(1.06, 0.2, 0.24);
+  const ledHousings = new THREE.InstancedMesh(
+    housingGeo,
+    materials.shopDark,
+    ledXs.length * 2
+  );
+  let hIdx = 0;
+  for (const lx of ledXs) {
+    for (const side of [-1, 1]) {
+      dummy.position.set(lx, deckBottomY - 0.48, side * (halfWidthZ - 0.21));
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      ledHousings.setMatrixAt(hIdx++, dummy.matrix);
+    }
+  }
+  ledHousings.instanceMatrix.needsUpdate = true;
+  scene.add(ledHousings);
+
   const ledGeo = new THREE.BoxGeometry(0.9, 0.16, 0.18);
   const ledsOn = new THREE.InstancedMesh(
     ledGeo,
@@ -570,6 +622,7 @@ export function buildIntersection(scene, materials, colliders, shaftHole = null)
       } else {
         dummy.position.set(lx, ly, lz);
         dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         if (broken) {
           ledsOff.setMatrixAt(offIdx++, dummy.matrix);
@@ -582,6 +635,9 @@ export function buildIntersection(scene, materials, colliders, shaftHole = null)
   ledsOn.instanceMatrix.needsUpdate = true;
   ledsOff.instanceMatrix.needsUpdate = true;
   scene.add(ledsOn, ledsOff);
+
+  const emergencyLights = buildTunnelEmergencyLights(scene, materials, UNDERPASS_CONFIG);
+  buildPortalBanners(scene, UNDERPASS_CONFIG, maxAnisotropy);
 
   // Tünel içi kontrollü ışıklandırma (gölgesiz PointLight — yüksek FPS)
   const tunnelLights = [];
@@ -631,12 +687,12 @@ export function buildIntersection(scene, materials, colliders, shaftHole = null)
     elapsed += dt;
     for (let i = 0; i < flickerFixtures.length; i++) {
       const f = flickerFixtures[i];
-      const wave =
-        Math.sin(elapsed * f.speed + f.phase) * 0.55 +
-        Math.sin(elapsed * f.speed * 2.7 + f.phase * 1.3) * 0.45;
-      const dropout =
-        Math.sin(elapsed * 1.9 + f.phase * 3.1) > 0.72 ? 0.12 : 1.0;
-      f.mat.emissiveIntensity = Math.max(0.12, (0.95 + wave * 0.65) * dropout);
+      const sputter =
+        Math.sin(elapsed * f.speed + f.phase) * 0.5 +
+        Math.sin(elapsed * f.speed * 3.1 + f.phase * 1.7) * 0.5;
+      const arcGate = Math.sin(elapsed * 2.3 + f.phase * 2.9);
+      const dropout = arcGate > 0.62 ? 0.08 : arcGate < -0.82 ? 1.55 : 1.0;
+      f.mat.emissiveIntensity = Math.max(0.08, (1.45 + sputter * 1.15) * dropout);
     }
     tunnelLights[0].intensity =
       17.5 +
@@ -646,6 +702,7 @@ export function buildIntersection(scene, materials, colliders, shaftHole = null)
       18.0 +
       Math.sin(elapsed * 11.2 + 1.7) * 2.6 +
       Math.sin(elapsed * 19.3) * 1.4;
+    emergencyLights.update(dt);
   }
 
   return { update };

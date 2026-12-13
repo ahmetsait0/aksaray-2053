@@ -1,15 +1,26 @@
 import * as THREE from 'three';
+import { getPbrTextureSet } from './textures.js';
 
 /**
- * Harita genelinde paylaşılan stilize düşük-orta poligon malzeme paleti.
+ * Harita genelinde paylaşılan PBR dokulu stilize malzeme paleti.
  * Tekrar kullanımla GPU bellek ve draw-call maliyetini düşük tutar.
  */
-export function createWorldMaterials() {
+export function createWorldMaterials(maxAnisotropy = 8) {
+  const asphaltPbr = getPbrTextureSet('asphalt', maxAnisotropy);
+  const cobblePbr = getPbrTextureSet('cobble', maxAnisotropy);
+  const retainingPbr = getPbrTextureSet('retainingWall', maxAnisotropy);
+  const curbPbr = getPbrTextureSet('curb', maxAnisotropy);
+  const ribPbr = getPbrTextureSet('ribConcrete', maxAnisotropy);
+
   return {
     asphalt: new THREE.MeshStandardMaterial({
-      color: 0x35393f,
+      color: 0xd8dce0,
+      map: asphaltPbr.map,
+      bumpMap: asphaltPbr.bumpMap,
+      bumpScale: 0.035,
+      roughnessMap: asphaltPbr.roughnessMap,
       roughness: 0.92,
-      metalness: 0.04,
+      metalness: 0.06,
     }),
     roadMarkWhite: new THREE.MeshStandardMaterial({
       color: 0xd9dde0,
@@ -22,12 +33,25 @@ export function createWorldMaterials() {
       metalness: 0.05,
     }),
     sidewalk: new THREE.MeshStandardMaterial({
-      color: 0x86898d,
-      roughness: 0.88,
+      color: 0xe6e4de,
+      map: cobblePbr.map,
+      bumpMap: cobblePbr.bumpMap,
+      bumpScale: 0.032,
+      roughnessMap: cobblePbr.roughnessMap,
+      roughness: 0.9,
       metalness: 0.04,
     }),
     curb: new THREE.MeshStandardMaterial({
       color: 0x62666b,
+      roughness: 0.86,
+      metalness: 0.05,
+    }),
+    curbPainted: new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: curbPbr.map,
+      bumpMap: curbPbr.bumpMap,
+      bumpScale: 0.028,
+      roughnessMap: curbPbr.roughnessMap,
       roughness: 0.86,
       metalness: 0.05,
     }),
@@ -37,14 +61,22 @@ export function createWorldMaterials() {
       metalness: 0.06,
     }),
     retainingWall: new THREE.MeshStandardMaterial({
-      color: 0xaeb2b0,
-      roughness: 0.86,
-      metalness: 0.05,
+      color: 0xf0f1ee,
+      map: retainingPbr.map,
+      bumpMap: retainingPbr.bumpMap,
+      bumpScale: 0.065,
+      roughnessMap: retainingPbr.roughnessMap,
+      roughness: 0.88,
+      metalness: 0.04,
     }),
     ribWhite: new THREE.MeshStandardMaterial({
-      color: 0xdadfe3,
-      roughness: 0.76,
-      metalness: 0.05,
+      color: 0xe8ecef,
+      map: ribPbr.map,
+      bumpMap: ribPbr.bumpMap,
+      bumpScale: 0.025,
+      roughnessMap: ribPbr.roughnessMap,
+      roughness: 0.82,
+      metalness: 0.04,
     }),
     ceilingDark: new THREE.MeshStandardMaterial({
       color: 0x22262b,
@@ -52,19 +84,28 @@ export function createWorldMaterials() {
       metalness: 0.05,
     }),
     guardrailYellow: new THREE.MeshStandardMaterial({
-      color: 0xe3b224,
-      roughness: 0.55,
-      metalness: 0.35,
+      color: 0xe5b222,
+      roughness: 0.34,
+      metalness: 0.58,
+      envMapIntensity: 1.2,
     }),
     guardrailWhite: new THREE.MeshStandardMaterial({
-      color: 0xd8dde2,
-      roughness: 0.45,
-      metalness: 0.45,
+      color: 0xdde2e7,
+      roughness: 0.28,
+      metalness: 0.68,
+      envMapIntensity: 1.25,
+    }),
+    cableSteel: new THREE.MeshStandardMaterial({
+      color: 0x8e98a1,
+      roughness: 0.26,
+      metalness: 0.85,
+      envMapIntensity: 1.35,
     }),
     lampMetal: new THREE.MeshStandardMaterial({
       color: 0x8c969f,
-      roughness: 0.38,
-      metalness: 0.65,
+      roughness: 0.34,
+      metalness: 0.72,
+      envMapIntensity: 1.25,
     }),
     starGlow: new THREE.MeshStandardMaterial({
       color: 0xffe4a8,

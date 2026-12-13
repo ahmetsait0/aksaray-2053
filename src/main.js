@@ -23,7 +23,8 @@ const container = document.getElementById('app');
 const gameState = createGameState();
 gameState.settings.graphicsQuality = loadSavedQuality();
 const engine = createEngine(container, gameState.settings.graphicsQuality);
-const world = createAksarayMap(engine.scene, gameState);
+const maxAnisotropy = engine.renderer.capabilities.getMaxAnisotropy();
+const world = createAksarayMap(engine.scene, gameState, { maxAnisotropy });
 
 const soundManager = createSoundManager();
 const weaponAudio = new WeaponAudioManager(32);

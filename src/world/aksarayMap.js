@@ -18,15 +18,16 @@ import { buildBoundaries, MAP_BOUNDS } from './boundaries.js';
  * Aksaray Atatürk Bulvarı & Bediüzzaman Caddesi Kavşağı haritasını,
  * merkez adadaki Uzman Çavuş Karakolunu, sınır barikatlarını ve gizli altgeçit bölmesini birleştirir.
  */
-export function createAksarayMap(scene, gameState) {
+export function createAksarayMap(scene, gameState, { maxAnisotropy = 8 } = {}) {
   const colliders = [];
-  const materials = createWorldMaterials();
+  const materials = createWorldMaterials(maxAnisotropy);
 
   const intersection = buildIntersection(
     scene,
     materials,
     colliders,
-    SHAFT_BOUNDS
+    SHAFT_BOUNDS,
+    maxAnisotropy
   );
   buildCenterIsland(scene, materials, colliders, SHAFT_BOUNDS);
   buildLandmarks(scene, materials, colliders);
