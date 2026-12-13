@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Aksaray 2053: Son Karakol</title>
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <div id="hud" aria-live="off">
+      <aside id="hud-stats" class="hud-panel" aria-label="Oyuncu ve Performans Bilgisi">
+        <div class="hud-header">
+          <span class="hud-tag">KARAKOL-01</span>
+          <span class="hud-subtag">38.3685°K 34.0297°D</span>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-item">
+            <span class="stat-label">FPS</span>
+            <span id="stat-fps" class="stat-value">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">DURUŞ</span>
+            <span id="stat-stance" class="stat-value">AYAKTA</span>
+          </div>
+          <div class="stat-item stat-item-wide">
+            <span class="stat-label">KONUM (X / Y / Z)</span>
+            <span id="stat-coords" class="stat-value">0.00 / 0.00 / 10.00</span>
+          </div>
+          <div class="stat-item stat-item-wide">
+            <span class="stat-label">TAKTİK FENER [T]</span>
+            <span id="stat-flashlight" class="stat-value is-off">KAPALI</span>
+          </div>
+        </div>
+      </aside>
+
+      <div id="crosshair" aria-hidden="true">
+        <span class="ch-tick ch-top"></span>
+        <span class="ch-tick ch-right"></span>
+        <span class="ch-tick ch-bottom"></span>
+        <span class="ch-tick ch-left"></span>
+        <span class="ch-dot"></span>
+      </div>
+
+      <div id="interact-prompt" class="is-hidden" aria-live="polite"></div>
+
+      <aside id="hud-controls" class="hud-panel" aria-label="Kontrol Rehberi">
+        <div class="hud-header">
+          <span class="hud-tag">KONTROLLER</span>
+        </div>
+        <ul class="key-list">
+          <li><kbd>W A S D</kbd><span>Hareket</span></li>
+          <li><kbd>SHIFT</kbd><span>Koşma</span></li>
+          <li><kbd>C / CTRL</kbd><span>Çömelme</span></li>
+          <li><kbd>SPACE</kbd><span>Zıplama</span></li>
+          <li><kbd>F</kbd><span>Etkileşim</span></li>
+          <li><kbd>T</kbd><span>Taktik Fener</span></li>
+          <li><kbd>ESC</kbd><span>Fareyi Bırak</span></li>
+        </ul>
+      </aside>
+    </div>
+
+    <div id="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+      <div class="overlay-card">
+        <div class="overlay-badge">FAZ 1 TAMAMLANDI — AKSARAY 2053: SON KARAKOL</div>
+        <h1 id="overlay-title">AKSARAY 2053: SON KARAKOL</h1>
+        <p class="overlay-desc">
+          2 katlı Uzman Çavuş Karakolu, çatı savunma mevziisi ve doğrudan altgeçit tüneline inen gizli bakım bölmesi test için hazır.
+        </p>
+        <button id="start-btn" type="button">OYUNA GİR / EKRANA TIKLA</button>
+        <p class="overlay-note">
+          Fareyi serbest bırakmak için <kbd>ESC</kbd> tuşuna bas. Tarayıcı kısayollarına takılmamak için çömelmede <kbd>C</kbd> veya <kbd>CTRL</kbd> kullanabilirsin.
+        </p>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,65 @@
+import { createWorldMaterials } from './materials.js';
+import {
+  buildIntersection,
+  getUnderpassGroundHeight,
+} from './intersection.js';
+import {
+  buildCenterIsland,
+  CENTER_ISLAND_HEIGHT,
+  CENTER_ISLAND_RADIUS,
+} from './centerIsland.js';
+import { buildLandmarks } from './landmarks.js';
+import { buildKarakol } from './karakol.js';
+import { buildSecretHatch, SHAFT_BOUNDS } from './secretHatch.js';
+import { buildBoundaries, MAP_BOUNDS } from './boundaries.js';
+
+/**
+ * Aksaray Atatürk Bulvarı & Bediüzzaman Caddesi Kavşağı haritasını,
+ * merkez adadaki Uzman Çavuş Karakolunu, sınır barikatlarını ve gizli altgeçit bölmesini birleştirir.
+ */
+export function createAksarayMap(scene, gameState) {
+  const colliders = [];
+  const materials = createWorldMaterials();
+
+  const intersection = buildIntersection(
+    scene,
+    materials,
+    colliders,
+    SHAFT_BOUNDS
+  );
+  buildCenterIsland(scene, materials, colliders, SHAFT_BOUNDS);
+  buildLandmarks(scene, materials, colliders);
+  const karakol = buildKarakol(scene, materials, colliders);
+  const secretHatch = buildSecretHatch(scene, materials, colliders, gameState);
+  buildBoundaries(scene, materials, colliders);
+
+  function groundHeightAt(x, z, currentY = 0) {
+    const karakolY = karakol.getGroundHeight(x, z, currentY);
+    if (karakolY !== null) {
+      return karakolY;
+    }
+    if (currentY >= -1.5 && secretHatch.isInsideOpenShaft(x, z)) {
+      return -5.5;
+    }
+    if (currentY >= -1.5 && Math.hypot(x, z) <= CENTER_ISLAND_RADIUS) {
+      return CENTER_ISLAND_HEIGHT;
+    }
+    return getUnderpassGroundHeight(x, z, currentY);
+  }
+
+  function update(dt) {
+    intersection.update(dt);
+    secretHatch.update(dt);
+  }
+
+  return {
+    colliders,
+    bounds: MAP_BOUNDS,
+    groundHeightAt,
+    update,
+    getInteractPrompt: secretHatch.getInteractPrompt,
+    interact: secretHatch.interact,
+    ladder: secretHatch.ladderVolume,
+    isHatchOpen: () => gameState.world.hatchOpen,
+  };
+}

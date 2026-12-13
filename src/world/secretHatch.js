@@ -1,0 +1,309 @@
+import * as THREE from 'three';
+
+export const SHAFT_BOUNDS = {
+  minX: -3.2,
+  maxX: -1.4,
+  minZ: -4.4,
+  maxZ: -2.6,
+};
+
+function createHazardStripeTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#e0a81e';
+  ctx.fillRect(0, 0, 256, 256);
+
+  ctx.fillStyle = '#1b1f24';
+  for (let i = -256; i < 512; i += 48) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + 24, 0);
+    ctx.lineTo(i - 232, 256);
+    ctx.lineTo(i - 256, 256);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  return tex;
+}
+
+function createPlaqueTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#20262c';
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.strokeStyle = '#e0a81e';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(6, 6, 500, 116);
+
+  ctx.fillStyle = '#f2c14e';
+  ctx.font = 'bold 34px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('KARAKOL SERVİS KAPISI', 256, 48);
+
+  ctx.fillStyle = '#cfd6dc';
+  ctx.font = 'bold 20px sans-serif';
+  ctx.fillText('BAKIM ŞAFTI — YETKİLİ PERSONEL', 256, 90);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function addNicheBox(scene, colliders, minX, maxX, minY, maxY, minZ, maxZ, mat) {
+  const w = maxX - minX;
+  const h = maxY - minY;
+  const d = maxZ - minZ;
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  mesh.position.set((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+  colliders.push({ minX, maxX, minY, maxY, minZ, maxZ });
+  return mesh;
+}
+
+/**
+ * Karakol zemin katından doğrudan altgeçit tüneline inen animasyonlu çelik bakım kapağı,
+ * dikey merdiven şaftı ve tünel içi servis nişini oluşturur.
+ */
+export function buildSecretHatch(scene, materials, colliders, gameState) {
+  const { minX, maxX, minZ, maxZ } = SHAFT_BOUNDS;
+  const cx = (minX + maxX) / 2; // -2.3
+  const cz = (minZ + maxZ) / 2; // -3.5
+  const sizeX = maxX - minX; // 1.8
+  const sizeZ = maxZ - minZ; // 1.8
+
+  const hazardMat = new THREE.MeshStandardMaterial({
+    map: createHazardStripeTexture(),
+    roughness: 0.65,
+    metalness: 0.2,
+  });
+  const darkSteelMat = new THREE.MeshStandardMaterial({
+    color: 0x2f363d,
+    roughness: 0.48,
+    metalness: 0.65,
+  });
+  const plaqueMat = new THREE.MeshStandardMaterial({
+    map: createPlaqueTexture(),
+    roughness: 0.45,
+  });
+
+  // 1. Zemin Kat Sarı-Siyah Çelik Çerçeve Yakası (Y = 0.22)
+  const collarH = 0.08;
+  const frameT = 0.14;
+  const collarY = 0.22 + collarH / 2;
+  const makeCollar = (w, d, x, z) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, collarH, d), hazardMat);
+    m.position.set(x, collarY, z);
+    m.receiveShadow = true;
+    scene.add(m);
+  };
+  makeCollar(sizeX + frameT * 2, frameT, cx, minZ - frameT / 2);
+  makeCollar(sizeX + frameT * 2, frameT, cx, maxZ + frameT / 2);
+  makeCollar(frameT, sizeZ, minX - frameT / 2, cz);
+  makeCollar(frameT, sizeZ, maxX + frameT / 2, cz);
+
+  // 2. Menteşeli Ağır Çelik Bakım Kapağı (pivot Kuzey kenarda Z = minZ)
+  const hatchPivot = new THREE.Group();
+  hatchPivot.position.set(cx, 0.25, minZ);
+
+  const lidPlate = new THREE.Mesh(
+    new THREE.BoxGeometry(sizeX - 0.04, 0.07, sizeZ - 0.04),
+    darkSteelMat
+  );
+  lidPlate.position.set(0, 0, sizeZ / 2);
+  lidPlate.castShadow = true;
+  lidPlate.receiveShadow = true;
+  hatchPivot.add(lidPlate);
+
+  const lidTrim = new THREE.Mesh(
+    new THREE.BoxGeometry(sizeX - 0.22, 0.085, 0.16),
+    hazardMat
+  );
+  lidTrim.position.set(0, 0.01, sizeZ - 0.16);
+  hatchPivot.add(lidTrim);
+
+  const handleBar = new THREE.Mesh(
+    new THREE.BoxGeometry(0.46, 0.06, 0.07),
+    materials.lampMetal
+  );
+  handleBar.position.set(0, 0.065, sizeZ - 0.26);
+  hatchPivot.add(handleBar);
+
+  scene.add(hatchPivot);
+
+  // 3. Döşeme Kalınlığı Şaft Astarı (Y = -0.65 .. +0.22)
+  const linerMat = darkSteelMat;
+  addNicheBox(scene, [], minX - 0.12, minX, -0.65, 0.22, minZ - 0.12, maxZ + 0.12, linerMat);
+  addNicheBox(scene, [], maxX, maxX + 0.12, -0.65, 0.22, minZ - 0.12, maxZ + 0.12, linerMat);
+  addNicheBox(scene, [], minX, maxX, -0.65, 0.22, minZ - 0.12, minZ, linerMat);
+  addNicheBox(scene, [], minX, maxX, -0.65, 0.22, maxZ, maxZ + 0.12, linerMat);
+
+  // 4. Dikey Sarı Çelik İniş Merdiveni (Kuzey iç şaft duvarında Z = -4.28)
+  const ladderZ = minZ + 0.14;
+  for (const rx of [cx - 0.28, cx + 0.28]) {
+    const rail = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.032, 0.032, 5.55, 6),
+      materials.guardrailYellow
+    );
+    rail.position.set(rx, -2.58, ladderZ);
+    scene.add(rail);
+  }
+
+  const rungCount = 18;
+  const rungGeo = new THREE.CylinderGeometry(0.024, 0.024, 0.56, 6);
+  rungGeo.rotateZ(Math.PI / 2);
+  const rungs = new THREE.InstancedMesh(
+    rungGeo,
+    materials.guardrailYellow,
+    rungCount
+  );
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < rungCount; i++) {
+    const ry = -5.25 + i * 0.315;
+    dummy.position.set(cx, ry, ladderZ);
+    dummy.updateMatrix();
+    rungs.setMatrixAt(i, dummy.matrix);
+  }
+  rungs.instanceMatrix.needsUpdate = true;
+  scene.add(rungs);
+
+  // Şaft içi sıcak kehribar bakım ışığı (1 gölgesiz PointLight)
+  const shaftLight = new THREE.PointLight(0xffb85c, 11, 11, 1.7);
+  shaftLight.position.set(cx, -2.5, cz);
+  scene.add(shaftLight);
+
+  // 5. Altgeçit Tüneli Seviyesi Korumalı Servis Nişi (Y = -5.5 .. -0.65)
+  addNicheBox(scene, colliders, minX - 0.35, minX, -5.5, -0.65, -8.0, maxZ + 0.25, materials.concrete);
+  addNicheBox(scene, colliders, maxX, maxX + 0.35, -5.5, -0.65, -8.0, maxZ + 0.25, materials.concrete);
+  addNicheBox(scene, colliders, minX - 0.35, maxX + 0.35, -5.5, -0.65, minZ - 0.35, minZ, materials.concrete);
+  // Güney kapı üstü lento (kapı açıklığı Y = -5.5 .. -2.95)
+  addNicheBox(scene, colliders, minX - 0.35, maxX + 0.35, -2.95, -0.65, maxZ - 0.05, maxZ + 0.25, darkSteelMat);
+
+  // Tünel kapı alınlığı + uyarı ikaz lambası
+  const plaque = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.48, 0.06), plaqueMat);
+  plaque.position.set(cx, -2.45, maxZ + 0.27);
+  scene.add(plaque);
+
+  const beacon = new THREE.Mesh(
+    new THREE.BoxGeometry(0.28, 0.14, 0.14),
+    materials.starGlow
+  );
+  beacon.position.set(cx, -2.02, maxZ + 0.28);
+  scene.add(beacon);
+
+  // Alt niş içindeki kontrol kutusu (aşağıdan kapak açma/kapama noktası)
+  const ctrlBox = new THREE.Mesh(
+    new THREE.BoxGeometry(0.32, 0.45, 0.16),
+    hazardMat
+  );
+  ctrlBox.position.set(cx + 0.52, -4.1, minZ + 0.08);
+  scene.add(ctrlBox);
+
+  // Animasyon ve etkileşim durumu
+  let openAmount = gameState.world.hatchOpen ? 1 : 0;
+
+  const camDir = new THREE.Vector3();
+  const toTarget = new THREE.Vector3();
+  const topTarget = new THREE.Vector3(cx, 0.25, cz);
+  const bottomBoxTarget = new THREE.Vector3(cx + 0.52, -4.1, minZ + 0.08);
+  const bottomOverheadTarget = new THREE.Vector3(cx, 0.0, cz);
+
+  function getInteractPrompt(camera, playerPos) {
+    camera.getWorldDirection(camDir);
+
+    // Üst karakol katından kapağa bakış
+    if (playerPos.y >= -0.6) {
+      const dist = Math.hypot(playerPos.x - cx, playerPos.z - cz);
+      if (dist <= 3.8) {
+        toTarget.copy(topTarget).sub(camera.position).normalize();
+        if (camDir.dot(toTarget) > 0.32) {
+          return gameState.world.hatchOpen
+            ? '[F] Bakım Kapağını Kapat'
+            : '[F] Bakım Kapağını Aç';
+        }
+      }
+    }
+
+    // Alt tünel servis nişinden kontrol kutusuna veya kapağa bakış
+    if (playerPos.y <= -3.2) {
+      const dist = Math.hypot(playerPos.x - cx, playerPos.z - cz);
+      if (dist <= 4.2) {
+        toTarget.copy(bottomBoxTarget).sub(camera.position).normalize();
+        const dotBox = camDir.dot(toTarget);
+        toTarget.copy(bottomOverheadTarget).sub(camera.position).normalize();
+        const dotTop = camDir.dot(toTarget);
+        if (Math.max(dotBox, dotTop) > 0.25) {
+          return gameState.world.hatchOpen
+            ? '[F] Bakım Kapağını Kapat'
+            : '[F] Bakım Kapağını Aç';
+        }
+      }
+    }
+
+    return null;
+  }
+
+  function interact(camera, playerPos) {
+    if (!getInteractPrompt(camera, playerPos)) return false;
+
+    const insideShaft =
+      playerPos.x >= minX &&
+      playerPos.x <= maxX &&
+      playerPos.z >= minZ &&
+      playerPos.z <= maxZ &&
+      playerPos.y > -4.2 &&
+      playerPos.y < 0.05;
+
+    if (gameState.world.hatchOpen && insideShaft) {
+      return false; // Şaftın tam ortasındayken kapak üzerine kapanmasın
+    }
+
+    gameState.world.hatchOpen = !gameState.world.hatchOpen;
+    return true;
+  }
+
+  function update(dt) {
+    const target = gameState.world.hatchOpen ? 1 : 0;
+    openAmount += (target - openAmount) * (1 - Math.exp(-10 * dt));
+    hatchPivot.rotation.x = -openAmount * Math.PI * 0.56;
+  }
+
+  function isInsideOpenShaft(x, z) {
+    return (
+      gameState.world.hatchOpen &&
+      x >= minX &&
+      x <= maxX &&
+      z >= minZ &&
+      z <= maxZ
+    );
+  }
+
+  return {
+    update,
+    getInteractPrompt,
+    interact,
+    isInsideOpenShaft,
+    ladderVolume: {
+      minX,
+      maxX,
+      minZ,
+      maxZ,
+      minY: -5.5,
+      maxY: 0.22,
+    },
+  };
+}
