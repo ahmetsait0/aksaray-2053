@@ -9,22 +9,34 @@ import {
 } from './viewmodelHelpers.js';
 
 function buildMpt76(root, m) {
-  // Üst & alt gövde + taktik ray
+  // Üst & alt gövde + çentikli Picatinny taktik ray
   addBox(root, 0.052, 0.072, 0.28, m.darkMetal, 0, 0.026, -0.02);
   addBox(root, 0.036, 0.014, 0.34, m.gunmetal, 0, 0.068, -0.05);
-  // El kundağı (quad-rail) ve yivli namlu + alev gizleyen
+  for (let rz = -0.2; rz <= 0.1; rz += 0.024) {
+    addBox(root, 0.038, 0.005, 0.01, m.titaniumDark, 0, 0.075, rz);
+  }
+  // El kundağı (quad-rail), yivli namlu, alev gizleyen + namlu içi
   addBox(root, 0.056, 0.058, 0.22, m.tanPolymer, 0, 0.032, -0.26);
   addBox(root, 0.062, 0.018, 0.18, m.darkMetal, 0, 0.032, -0.26);
+  // Sağ yan taktik fener modülü
+  addBox(root, 0.014, 0.022, 0.052, m.titaniumDark, 0.034, 0.032, -0.26);
+  addCyl(root, 0.013, 0.011, 0.068, 10, m.darkMetal, 0.044, 0.032, -0.27);
+  addCyl(root, 0.01, 0.01, 0.004, 10, m.opticGlass, 0.044, 0.032, -0.305);
+
   addCyl(root, 0.011, 0.012, 0.24, 10, m.gunmetal, 0, 0.032, -0.45);
   addCyl(root, 0.016, 0.014, 0.045, 8, m.darkMetal, 0, 0.032, -0.56);
+  addCyl(root, 0.009, 0.009, 0.006, 8, m.boreDark, 0, 0.032, -0.583);
   // Kabza ve ayarlanabilir dipçik
   addBox(root, 0.034, 0.1, 0.042, m.polymer, 0, -0.045, 0.065, -0.28, 0, 0);
   addBox(root, 0.038, 0.046, 0.17, m.tanPolymer, 0, 0.022, 0.19);
   addBox(root, 0.042, 0.105, 0.034, m.polymer, 0, -0.002, 0.265);
-  // Çıkarılabilir kavisli şarjör
+  // Çıkarılabilir nervürlü ergonomik şarjör
   const magazine = new THREE.Group();
   magazine.position.set(0, -0.068, -0.065);
   addBox(magazine, 0.032, 0.145, 0.062, m.tanPolymer, 0, 0, 0, 0.16, 0, 0);
+  for (let my = -0.035; my <= 0.035; my += 0.024) {
+    addBox(magazine, 0.035, 0.008, 0.064, m.polymer, 0, my, my * 0.16, 0.16, 0, 0);
+  }
   addBox(magazine, 0.036, 0.016, 0.066, m.darkMetal, 0, -0.072, -0.012, 0.16, 0, 0);
   root.add(magazine);
   // Holografik Red-Dot nişangâh (ray üstü y = 0.075, nişan merkezi y = 0.111)
@@ -38,26 +50,34 @@ function buildMpt76(root, m) {
 }
 
 function buildUtas53(root, m) {
-  // Kalın pompalı gövde & fişek atım penceresi
+  // Kalın çift tüp pompalı gövde & fişek atım penceresi
   addBox(root, 0.058, 0.076, 0.27, m.darkMetal, 0, 0.024, -0.02);
   addBox(root, 0.006, 0.024, 0.065, m.chrome, 0.029, 0.038, -0.03);
+  // Sol gövde yanında 5 adet kırmızı yedek fişeklik (side-saddle)
+  addBox(root, 0.008, 0.028, 0.135, m.polymer, -0.033, 0.024, -0.02);
+  for (let i = -2; i <= 2; i += 1) {
+    const sz = -0.02 + i * 0.026;
+    addCyl(root, 0.0085, 0.0085, 0.036, 8, m.shellRed, -0.04, 0.025, sz, 0, 0, 0);
+    addCyl(root, 0.009, 0.009, 0.011, 8, m.brass, -0.04, 0.046, sz, 0, 0, 0);
+  }
   // Namlu, soğutucu delikli ceket ve alt boru şarjör
   addCyl(root, 0.015, 0.016, 0.44, 10, m.gunmetal, 0, 0.038, -0.34);
+  addCyl(root, 0.012, 0.012, 0.006, 8, m.boreDark, 0, 0.038, -0.562);
   addBox(root, 0.036, 0.016, 0.24, m.darkMetal, 0, 0.05, -0.26);
-  addCyl(root, 0.013, 0.013, 0.36, 10, m.darkMetal, 0, 0.008, -0.31);
+  addCyl(root, 0.013, 0.013, 0.36, 10, m.titaniumDark, 0, 0.008, -0.31);
   // Kabza ve ağır dipçik
   addBox(root, 0.036, 0.098, 0.044, m.polymer, 0, -0.044, 0.075, -0.32, 0, 0);
   addBox(root, 0.042, 0.052, 0.18, m.polymer, 0, 0.016, 0.19);
   addBox(root, 0.044, 0.11, 0.032, m.darkMetal, 0, -0.006, 0.27);
-  // Hareketli pompalama el kundağı
+  // Kabartmalı hareketli pompalama el kundağı
   const pumpForend = new THREE.Group();
   pumpForend.position.set(0, 0.008, -0.24);
   addBox(pumpForend, 0.056, 0.048, 0.16, m.polymer, 0, 0, 0);
-  for (let i = -2; i <= 2; i += 1) {
-    addBox(pumpForend, 0.06, 0.032, 0.01, m.oliveMetal, 0, -0.006, i * 0.026);
+  for (let i = -3; i <= 3; i += 1) {
+    addBox(pumpForend, 0.061, 0.034, 0.009, m.oliveMetal, 0, -0.005, i * 0.02);
   }
   root.add(pumpForend);
-  // Hayalet halka (gövde üstü y = 0.062) + namluya oturmuş arpacık (namlu üstü y = 0.0535, merkez y = 0.085)
+  // Hayalet halka (gövde üstü y = 0.062) + namluya oturmuş arpacık (merkez y = 0.085)
   addBox(root, 0.036, 0.01, 0.028, m.darkMetal, 0, 0.067, 0.04);
   addBox(root, 0.006, 0.026, 0.014, m.darkMetal, -0.014, 0.085, 0.04);
   addBox(root, 0.006, 0.026, 0.014, m.darkMetal, 0.014, 0.085, 0.04);
@@ -73,10 +93,16 @@ function buildKnt76(root, m) {
   addBox(root, 0.05, 0.07, 0.31, m.oliveMetal, 0, 0.024, -0.02);
   addBox(root, 0.052, 0.054, 0.26, m.darkMetal, 0, 0.03, -0.28);
   addCyl(root, 0.011, 0.013, 0.36, 10, m.gunmetal, 0, 0.032, -0.52);
-  addBox(root, 0.028, 0.024, 0.056, m.darkMetal, 0, 0.032, -0.69);
-  // Katlı çatal ayak (bipod)
+  // Yarık alev gizleyen (muzzle brake) + namlu içi
+  addBox(root, 0.03, 0.026, 0.062, m.titaniumDark, 0, 0.032, -0.69);
+  addBox(root, 0.033, 0.012, 0.012, m.boreDark, 0, 0.032, -0.68);
+  addBox(root, 0.033, 0.012, 0.012, m.boreDark, 0, 0.032, -0.702);
+  addCyl(root, 0.009, 0.009, 0.006, 8, m.boreDark, 0, 0.032, -0.723);
+  // Katlı çatal ayak (bipod) + kauçuk ayaklar
   addCyl(root, 0.007, 0.007, 0.15, 6, m.gunmetal, -0.026, -0.004, -0.36);
   addCyl(root, 0.007, 0.007, 0.15, 6, m.gunmetal, 0.026, -0.004, -0.36);
+  addCyl(root, 0.011, 0.011, 0.02, 8, m.polymer, -0.026, -0.004, -0.435);
+  addCyl(root, 0.011, 0.011, 0.02, 8, m.polymer, 0.026, -0.004, -0.435);
   // Yanak destekli keskin nişancı dipçiği + kabza
   addBox(root, 0.034, 0.098, 0.04, m.polymer, 0, -0.044, 0.07, -0.25, 0, 0);
   addBox(root, 0.04, 0.052, 0.2, m.oliveMetal, 0, 0.022, 0.2);
@@ -86,13 +112,16 @@ function buildKnt76(root, m) {
   magazine.position.set(0, -0.055, -0.075);
   addBox(magazine, 0.032, 0.105, 0.068, m.darkMetal, 0, 0, 0, 0.1, 0, 0);
   root.add(magazine);
-  // Gövdeye oturmuş dürbün ayakları ve mercekleri (gövde üstü y = 0.059, merkez y = 0.118)
+  // Büyük lensli dürbün tüpü, mavi cam parıltısı ve ayar taretleri (merkez y = 0.118)
   addBox(root, 0.022, 0.05, 0.022, m.darkMetal, 0, 0.084, 0.02);
   addBox(root, 0.022, 0.05, 0.022, m.darkMetal, 0, 0.084, -0.12);
-  addCyl(root, 0.018, 0.018, 0.24, 12, m.darkMetal, 0, 0.118, -0.05);
-  addCyl(root, 0.024, 0.018, 0.065, 12, m.gunmetal, 0, 0.118, -0.175);
-  addCyl(root, 0.021, 0.018, 0.05, 12, m.gunmetal, 0, 0.118, 0.08);
-  addCyl(root, 0.017, 0.017, 0.006, 12, m.opticGlass, 0, 0.118, 0.105);
+  addCyl(root, 0.018, 0.018, 0.24, 12, m.titaniumDark, 0, 0.118, -0.05);
+  addCyl(root, 0.025, 0.018, 0.07, 12, m.gunmetal, 0, 0.118, -0.175);
+  addCyl(root, 0.022, 0.018, 0.052, 12, m.gunmetal, 0, 0.118, 0.08);
+  addCyl(root, 0.018, 0.018, 0.006, 12, m.opticGlass, 0, 0.118, 0.106);
+  addCyl(root, 0.021, 0.021, 0.006, 12, m.opticGlass, 0, 0.118, -0.208);
+  addCyl(root, 0.009, 0.009, 0.014, 8, m.brass, 0, 0.141, -0.05, 0, 0, 0);
+  addCyl(root, 0.009, 0.009, 0.014, 8, m.brass, 0.022, 0.118, -0.05, 0, 0, Math.PI / 2);
   return { magazine };
 }
 
@@ -101,24 +130,27 @@ function buildSar109t(root, m) {
   addBox(root, 0.046, 0.064, 0.21, m.darkMetal, 0, 0.024, -0.01);
   addBox(root, 0.048, 0.05, 0.15, m.gunmetal, 0, 0.028, -0.18);
   addCyl(root, 0.011, 0.011, 0.16, 10, m.darkMetal, 0, 0.028, -0.33);
-  addCyl(root, 0.017, 0.017, 0.05, 8, m.gunmetal, 0, 0.028, -0.39);
+  addCyl(root, 0.017, 0.017, 0.05, 8, m.titaniumDark, 0, 0.028, -0.39);
+  addCyl(root, 0.01, 0.01, 0.006, 8, m.boreDark, 0, 0.028, -0.416);
   // Açılı ön tutamak & tel dipçik
   addBox(root, 0.028, 0.075, 0.032, m.polymer, 0, -0.032, -0.19, 0.22, 0, 0);
   addBox(root, 0.032, 0.088, 0.038, m.polymer, 0, -0.038, 0.055, -0.26, 0, 0);
   addBox(root, 0.03, 0.012, 0.13, m.gunmetal, 0, 0.028, 0.15);
   addBox(root, 0.034, 0.082, 0.024, m.polymer, 0, 0.005, 0.21);
-  // Uzun ince 32'li şarjör
+  // Uzun kavisli 32'li şarjör
   const magazine = new THREE.Group();
-  magazine.position.set(0, -0.075, -0.065);
-  addBox(magazine, 0.024, 0.165, 0.04, m.polymer, 0, 0, 0, 0.14, 0, 0);
+  magazine.position.set(0, -0.068, -0.065);
+  addBox(magazine, 0.024, 0.095, 0.038, m.polymer, 0, 0.01, 0, 0.1, 0, 0);
+  addBox(magazine, 0.023, 0.09, 0.036, m.polymer, 0, -0.072, -0.022, 0.34, 0, 0);
+  addBox(magazine, 0.026, 0.012, 0.04, m.darkMetal, 0, -0.114, -0.038, 0.34, 0, 0);
   root.add(magazine);
-  // Mikro reflex nişangâh (gövde üstü y = 0.056, nişan merkezi y = 0.084)
+  // Yeşil trityum mikro reflex nişangâh (gövde üstü y = 0.056, nişan merkezi y = 0.084)
   addBox(root, 0.034, 0.012, 0.046, m.darkMetal, 0, 0.062, -0.02);
   addBox(root, 0.005, 0.032, 0.038, m.darkMetal, -0.0145, 0.084, -0.02);
   addBox(root, 0.005, 0.032, 0.038, m.darkMetal, 0.0145, 0.084, -0.02);
   addBox(root, 0.034, 0.005, 0.038, m.darkMetal, 0, 0.1, -0.02);
   addBox(root, 0.024, 0.028, 0.004, m.opticGlass, 0, 0.084, -0.02);
-  addBox(root, 0.0032, 0.0032, 0.0032, m.redDot, 0, 0.084, -0.02);
+  addBox(root, 0.0036, 0.0036, 0.0036, m.greenPhosphor, 0, 0.084, -0.02);
   return { magazine };
 }
 
@@ -127,34 +159,53 @@ function buildPmt76(root, m) {
   addBox(root, 0.068, 0.086, 0.34, m.darkMetal, 0, 0.026, -0.03);
   addBox(root, 0.062, 0.022, 0.22, m.gunmetal, 0, 0.078, -0.01);
   addBox(root, 0.016, 0.014, 0.14, m.polymer, 0.038, 0.095, -0.14);
-  // Ağır namlu + gaz bloğu + katlı bipod
-  addBox(root, 0.056, 0.058, 0.22, m.gunmetal, 0, 0.032, -0.3);
+  // Delikli namlu soğutma ceketi + ağır namlu + katlı bipod
+  addBox(root, 0.058, 0.06, 0.23, m.titaniumDark, 0, 0.032, -0.3);
+  for (let hz = -0.22; hz >= -0.38; hz -= 0.036) {
+    addBox(root, 0.061, 0.022, 0.014, m.boreDark, 0, 0.036, hz);
+  }
   addCyl(root, 0.014, 0.016, 0.32, 10, m.darkMetal, 0, 0.035, -0.5);
   addCyl(root, 0.018, 0.014, 0.05, 8, m.gunmetal, 0, 0.035, -0.64);
+  addCyl(root, 0.011, 0.011, 0.006, 8, m.boreDark, 0, 0.035, -0.666);
   addCyl(root, 0.009, 0.009, 0.19, 6, m.gunmetal, -0.036, -0.008, -0.4);
   addCyl(root, 0.009, 0.009, 0.19, 6, m.gunmetal, 0.036, -0.008, -0.4);
   // Kabza & ağır dipçik
   addBox(root, 0.038, 0.105, 0.044, m.polymer, 0, -0.048, 0.085, -0.26, 0, 0);
   addBox(root, 0.046, 0.058, 0.19, m.polymer, 0, 0.018, 0.21);
-  // 75 mermilik büyük alt kutu şarjör + pirinç mermi şeridi
+  // 75 mermilik şablon yazılı kutu şarjör + üst beslemeli pirinç mermi şeridi
   const magazine = new THREE.Group();
   magazine.position.set(0, -0.065, -0.11);
-  addBox(magazine, 0.105, 0.115, 0.12, m.oliveMetal, 0, 0, 0);
-  addBox(magazine, 0.11, 0.018, 0.125, m.darkMetal, 0, -0.048, 0);
-  for (let i = 0; i < 4; i += 1) {
+  addBox(magazine, 0.106, 0.116, 0.122, m.ammoBox, 0, 0, 0);
+  addBox(magazine, 0.112, 0.018, 0.126, m.darkMetal, 0, -0.048, 0);
+  for (let i = 0; i < 6; i += 1) {
+    const t = i / 5;
     addCyl(
       magazine,
-      0.005,
-      0.005,
-      0.038,
+      0.0048,
+      0.0052,
+      0.036,
       6,
       m.brass,
-      -0.038,
-      0.068 + i * 0.011,
-      -0.018 + i * 0.01,
+      -0.046 + t * 0.022,
+      0.064 + t * 0.072,
+      -0.025 + (i % 2) * 0.008,
       0,
       0,
-      Math.PI / 2
+      Math.PI / 2 - t * 0.35
+    );
+    addCyl(
+      magazine,
+      0.0038,
+      0.001,
+      0.012,
+      6,
+      m.brass,
+      -0.046 + t * 0.022,
+      0.064 + t * 0.072,
+      -0.046 + (i % 2) * 0.008,
+      Math.PI / 2,
+      0,
+      0
     );
   }
   root.add(magazine);
@@ -168,8 +219,9 @@ function buildPmt76(root, m) {
 }
 
 function buildSar9(root, m) {
-  // Polimer alt gövde, tetik korkuluğu ve kabza
+  // Polimer alt gövde, taktik ray, tetik korkuluğu ve kabza
   addBox(root, 0.032, 0.022, 0.19, m.polymer, 0, 0.016, -0.08);
+  addBox(root, 0.024, 0.006, 0.05, m.darkMetal, 0, 0.004, -0.145);
   addBox(root, 0.014, 0.028, 0.048, m.polymer, 0, -0.004, -0.03);
   addBox(root, 0.031, 0.092, 0.042, m.polymer, 0, -0.038, 0.018, -0.24, 0, 0);
   // Çıkarılabilir tabanca şarjörü
@@ -178,11 +230,15 @@ function buildSar9(root, m) {
   addBox(magazine, 0.022, 0.085, 0.03, m.darkMetal, 0, 0, 0, -0.24, 0, 0);
   addBox(magazine, 0.028, 0.012, 0.038, m.polymer, 0, -0.044, 0.01);
   root.add(magazine);
-  // Hareketli sürgü + parlayan yeşil 3 noktalı fosforlu gez-arpacık (y = 0.128)
+  // Hareketli mat siyah tırtıklı sürgü + parlayan yeşil 3 noktalı fosforlu gez-arpacık
   const slide = new THREE.Group();
   slide.position.set(0, 0.044, -0.085);
-  addBox(slide, 0.034, 0.034, 0.21, m.gunmetal, 0, 0, 0);
-  addCyl(slide, 0.008, 0.008, 0.03, 8, m.darkMetal, 0, 0, -0.106);
+  addBox(slide, 0.034, 0.034, 0.21, m.darkMetal, 0, 0, 0);
+  for (let sz = 0.05; sz <= 0.09; sz += 0.01) {
+    addBox(slide, 0.036, 0.024, 0.004, m.polymer, 0, 0, sz);
+  }
+  addCyl(slide, 0.0085, 0.0085, 0.03, 8, m.chrome, 0, 0, -0.106);
+  addCyl(slide, 0.006, 0.006, 0.004, 8, m.boreDark, 0, 0, -0.121);
   // Gez ve arpacık doğrudan sürgü üstüne oturur (slide-yerel üst = 0.017, nişan = 0.024 -> root = 0.068)
   addBox(slide, 0.008, 0.011, 0.012, m.darkMetal, -0.008, 0.0225, 0.088);
   addBox(slide, 0.008, 0.011, 0.012, m.darkMetal, 0.008, 0.0225, 0.088);
@@ -195,22 +251,25 @@ function buildSar9(root, m) {
 }
 
 function buildDeagle50(root, m) {
-  // İri metalik Desert Eagle alt çerçevesi & kalın kabza
-  addBox(root, 0.038, 0.026, 0.23, m.darkMetal, 0, 0.018, -0.1);
+  // İri metalik Desert Eagle alt çerçevesi & kalın pütürlü kabza
+  addBox(root, 0.038, 0.026, 0.23, m.titaniumDark, 0, 0.018, -0.1);
   addBox(root, 0.016, 0.03, 0.052, m.darkMetal, 0, -0.005, -0.032);
   addBox(root, 0.036, 0.1, 0.048, m.polymer, 0, -0.042, 0.02, -0.22, 0, 0);
+  addBox(root, 0.04, 0.072, 0.034, m.polymer, 0, -0.042, 0.022, -0.22, 0, 0);
   // 7 mermilik iri şarjör
   const magazine = new THREE.Group();
   magazine.position.set(0, -0.058, 0.024);
   addBox(magazine, 0.026, 0.09, 0.036, m.chrome, 0, 0, 0, -0.22, 0, 0);
   addBox(magazine, 0.034, 0.014, 0.044, m.darkMetal, 0, -0.046, 0.01);
   root.add(magazine);
-  // İkonik krom/titanyum iri sürgü ve uzun namlu profili
+  // İkonik fırçalanmış krom/titanyum iri sürgü ve havalandırmalı namlu
   const slide = new THREE.Group();
   slide.position.set(0, 0.048, -0.105);
   addBox(slide, 0.04, 0.04, 0.24, m.chrome, 0, 0, 0);
   addBox(slide, 0.03, 0.01, 0.16, m.gunmetal, 0, 0.025, -0.04);
-  addCyl(slide, 0.01, 0.01, 0.04, 8, m.darkMetal, 0, 0, -0.126);
+  addBox(slide, 0.024, 0.004, 0.012, m.boreDark, 0, 0.03, -0.09);
+  addCyl(slide, 0.011, 0.011, 0.04, 8, m.titaniumDark, 0, 0, -0.126);
+  addCyl(slide, 0.008, 0.008, 0.005, 8, m.boreDark, 0, 0, -0.146);
   // Sürgü üstüne tam oturan gez & arpacık (slide-yerel üst = 0.020, nişan = 0.036 -> root = 0.084)
   addBox(slide, 0.028, 0.01, 0.014, m.darkMetal, 0, 0.025, 0.1);
   addBox(slide, 0.009, 0.012, 0.014, m.darkMetal, -0.0095, 0.035, 0.1);
@@ -227,16 +286,19 @@ function buildKnife(root, m) {
   const knife = new THREE.Group();
   knife.position.set(0, -0.01, -0.02);
   knife.rotation.set(-0.34, 0.14, 0.16);
-  // Tırtıklı taktik kabza ve el koruma (balçak)
+  // Tırtıklı kauçuk taktik kabza ve balçak
   addCyl(knife, 0.014, 0.016, 0.115, 8, m.polymer, 0, -0.01, 0, 0, 0, 0);
-  addBox(knife, 0.032, 0.014, 0.034, m.darkMetal, 0, -0.068, 0);
-  addBox(knife, 0.018, 0.012, 0.056, m.gunmetal, 0, 0.05, -0.006);
-  // Koyu çelik bıçak gövdesi + parlak keskin ağız + sırt testeresi
-  addBox(knife, 0.006, 0.155, 0.032, m.gunmetal, 0, 0.132, -0.004);
+  for (let gy = -0.045; gy <= 0.025; gy += 0.018) {
+    addCyl(knife, 0.0165, 0.0165, 0.006, 8, m.darkMetal, 0, gy, 0, 0, 0, 0);
+  }
+  addBox(knife, 0.032, 0.014, 0.034, m.titaniumDark, 0, -0.068, 0);
+  addBox(knife, 0.02, 0.012, 0.058, m.gunmetal, 0, 0.05, -0.006);
+  // Koyu titanyum kaplı namlu + parlak keskin ağız + 6 dişli testere sırtı
+  addBox(knife, 0.0065, 0.155, 0.032, m.titaniumDark, 0, 0.132, -0.004);
   addBox(knife, 0.003, 0.148, 0.009, m.chrome, 0, 0.134, -0.021);
   addBox(knife, 0.004, 0.044, 0.016, m.chrome, 0, 0.214, -0.01, 0.42, 0, 0);
-  for (let i = 0; i < 4; i += 1) {
-    addBox(knife, 0.007, 0.01, 0.006, m.darkMetal, 0, 0.08 + i * 0.018, 0.012);
+  for (let i = 0; i < 6; i += 1) {
+    addBox(knife, 0.007, 0.009, 0.0065, m.darkMetal, 0, 0.072 + i * 0.016, 0.013);
   }
   root.add(knife);
   return {};
@@ -245,18 +307,20 @@ function buildKnife(root, m) {
 function buildGrenade(root, m) {
   const nade = new THREE.Group();
   nade.position.set(0, 0.01, -0.035);
-  // Zeytin yeşili parçalı gövde & yatay-dikey oluk halkaları
+  // Zeytin yeşili parçalı gövde & yatay-dikey segment olukları
   addCyl(nade, 0.036, 0.033, 0.072, 12, m.oliveMetal, 0, 0, 0, 0, 0, 0);
   addCyl(nade, 0.028, 0.036, 0.022, 12, m.oliveMetal, 0, 0.046, 0, 0, 0, 0);
   addCyl(nade, 0.033, 0.024, 0.02, 12, m.oliveMetal, 0, -0.045, 0, 0, 0, 0);
   addBox(nade, 0.075, 0.008, 0.075, m.darkMetal, 0, 0.012, 0);
   addBox(nade, 0.075, 0.008, 0.075, m.darkMetal, 0, -0.014, 0);
-  // Fünye başlığı, kaşık kolu ve çekme halkası
+  addBox(nade, 0.007, 0.072, 0.075, m.darkMetal, 0, 0, 0);
+  addBox(nade, 0.075, 0.072, 0.007, m.darkMetal, 0, 0, 0);
+  // Fünye başlığı, metal kaşık kolu ve sarı çekme halkalı pim
   addCyl(nade, 0.014, 0.016, 0.026, 8, m.gunmetal, 0, 0.068, 0, 0, 0, 0);
-  addBox(nade, 0.012, 0.065, 0.008, m.darkMetal, 0.032, 0.038, 0, 0, 0, -0.2);
+  addBox(nade, 0.012, 0.065, 0.008, m.chrome, 0.032, 0.038, 0, 0, 0, -0.2);
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(0.013, 0.0026, 6, 14),
-    m.chrome
+    new THREE.TorusGeometry(0.014, 0.0028, 6, 14),
+    m.pinYellow
   );
   ring.position.set(-0.022, 0.068, 0);
   ring.rotation.y = Math.PI / 2;

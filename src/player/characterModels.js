@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import { buildWorldWeaponProp } from '../weapons/weaponModels.js';
+import {
+  getCharacterCamoTexture,
+  getTurkishFlagPatchTexture,
+} from './characterTextures.js';
 
 function addPart(parent, w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -42,9 +46,10 @@ function buildHeadgear(headGroup, charDef, mats) {
     addPart(headGroup, 0.07, 0.04, 0.06, mats.armorDark, 0.07, 0.02, 0.12);
     addPart(headGroup, 0.035, 0.025, 0.02, lensMat, 0.07, 0.02, 0.15);
   } else if (headgear === 'capHeadset') {
-    // Şahin: Keşif şapkası + kulaklıklı telsiz seti
-    addPart(headGroup, 0.23, 0.08, 0.24, mats.sleeveAccent, 0, 0.1, 0);
+    // Şahin: Keşif şapkası + renkli taktik gözlük + mikrofonlu kulaklık
+    addPart(headGroup, 0.23, 0.08, 0.24, mats.sleeve, 0, 0.1, 0);
     addPart(headGroup, 0.21, 0.02, 0.11, mats.sleeveAccent, 0, 0.065, 0.13, 0.12, 0, 0);
+    addPart(headGroup, 0.19, 0.042, 0.04, mats.visor, 0, 0.024, 0.116);
     addPart(headGroup, 0.04, 0.09, 0.08, mats.armorDark, -0.125, 0.01, 0);
     addPart(headGroup, 0.04, 0.09, 0.08, mats.armorDark, 0.125, 0.01, 0);
     addPart(headGroup, 0.02, 0.02, 0.09, mats.armorDark, -0.1, -0.05, 0.06, 0.2, 0.3, 0);
@@ -59,8 +64,10 @@ function buildHeadgear(headGroup, charDef, mats) {
     addPart(headGroup, 0.26, 0.14, 0.28, mats.vest, 0, 0.085, -0.01);
     addPart(headGroup, 0.24, 0.045, 0.26, mats.sleeveAccent, 0, 0.055, -0.01);
     addPart(headGroup, 0.19, 0.055, 0.05, mats.armorDark, 0, 0.085, 0.135);
-    addPart(headGroup, 0.07, 0.035, 0.03, mats.knuckle, -0.05, 0.085, 0.155);
-    addPart(headGroup, 0.07, 0.035, 0.03, mats.knuckle, 0.05, 0.085, 0.155);
+    addPart(headGroup, 0.065, 0.038, 0.04, mats.armorDark, -0.05, 0.085, 0.155);
+    addPart(headGroup, 0.065, 0.038, 0.04, mats.armorDark, 0.05, 0.085, 0.155);
+    addPart(headGroup, 0.042, 0.024, 0.015, mats.nvgGlow, -0.05, 0.085, 0.175);
+    addPart(headGroup, 0.042, 0.024, 0.015, mats.nvgGlow, 0.05, 0.085, 0.175);
   }
 }
 
@@ -71,33 +78,77 @@ function buildHeadgear(headGroup, charDef, mats) {
 export function createCharacterModel(charDef) {
   const root = new THREE.Group();
   const bulk = charDef.armorBulk ?? 1.0;
+  const camoTex = getCharacterCamoTexture(charDef.id);
+  const flagPatchTex = getTurkishFlagPatchTexture();
 
   const mats = {
-    sleeve: new THREE.MeshStandardMaterial({ color: charDef.sleeveColor, roughness: 0.8 }),
-    sleeveAccent: new THREE.MeshStandardMaterial({ color: charDef.sleeveAccent, roughness: 0.78 }),
-    vest: new THREE.MeshStandardMaterial({ color: charDef.vestColor, roughness: 0.65, metalness: 0.2 }),
-    pants: new THREE.MeshStandardMaterial({ color: charDef.pantsColor, roughness: 0.84 }),
-    boot: new THREE.MeshStandardMaterial({ color: charDef.bootColor, roughness: 0.72 }),
-    glove: new THREE.MeshStandardMaterial({ color: charDef.gloveColor, roughness: 0.68 }),
-    knuckle: new THREE.MeshStandardMaterial({ color: charDef.knuckleColor, roughness: 0.45, metalness: 0.45 }),
-    armorDark: new THREE.MeshStandardMaterial({ color: 0x1b1e22, roughness: 0.52, metalness: 0.4 }),
-    skin: new THREE.MeshStandardMaterial({ color: 0xc99c7c, roughness: 0.75 }),
+    sleeve: new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: camoTex,
+      bumpMap: camoTex,
+      bumpScale: 0.006,
+      roughness: 0.82,
+    }),
+    sleeveAccent: new THREE.MeshStandardMaterial({
+      color: charDef.sleeveAccent,
+      bumpMap: camoTex,
+      bumpScale: 0.004,
+      roughness: 0.78,
+    }),
+    vest: new THREE.MeshStandardMaterial({
+      color: charDef.vestColor,
+      roughness: 0.62,
+      metalness: 0.24,
+    }),
+    pants: new THREE.MeshStandardMaterial({
+      color: 0xf4f4f4,
+      map: camoTex,
+      bumpMap: camoTex,
+      bumpScale: 0.006,
+      roughness: 0.84,
+    }),
+    boot: new THREE.MeshStandardMaterial({ color: charDef.bootColor, roughness: 0.7 }),
+    bootSole: new THREE.MeshStandardMaterial({ color: 0x0d0e10, roughness: 0.9 }),
+    glove: new THREE.MeshStandardMaterial({ color: charDef.gloveColor, roughness: 0.66 }),
+    knuckle: new THREE.MeshStandardMaterial({ color: charDef.knuckleColor, roughness: 0.4, metalness: 0.52 }),
+    armorDark: new THREE.MeshStandardMaterial({ color: 0x1b1e22, roughness: 0.48, metalness: 0.45 }),
+    skin: new THREE.MeshStandardMaterial({ color: 0xc99c7c, roughness: 0.74 }),
     beret: new THREE.MeshStandardMaterial({ color: charDef.beretColor || 0x374732, roughness: 0.85 }),
-    flagRed: new THREE.MeshStandardMaterial({ color: 0xb82121, roughness: 0.7 }),
-    flagWhite: new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.6 }),
+    visor: new THREE.MeshStandardMaterial({
+      color: 0x3b7cb8,
+      emissive: 0x102840,
+      emissiveIntensity: 0.7,
+      roughness: 0.14,
+      metalness: 0.45,
+      transparent: true,
+      opacity: 0.84,
+    }),
+    nvgGlow: new THREE.MeshStandardMaterial({
+      color: 0x45f2c4,
+      emissive: 0x1cb892,
+      emissiveIntensity: 1.4,
+      roughness: 0.2,
+    }),
+    flagPatch: new THREE.MeshStandardMaterial({
+      map: flagPatchTex,
+      roughness: 0.6,
+    }),
   };
 
-  // Bacaklar ve botlar (y = 0 .. 0.86)
+  // Bacaklar, dizlikler ve tabanlı postallar (y = 0 .. 0.86)
   for (const side of [-1, 1]) {
     const legX = side * 0.115;
-    addPart(root, 0.13, 0.14, 0.24, mats.boot, legX, 0.07, 0.03);
-    addPart(root, 0.14, 0.34, 0.15, mats.pants, legX, 0.31, 0);
-    addPart(root, 0.15, 0.11, 0.17, mats.armorDark, legX, 0.48, 0.015);
+    addPart(root, 0.138, 0.032, 0.25, mats.bootSole, legX, 0.016, 0.03);
+    addPart(root, 0.13, 0.13, 0.24, mats.boot, legX, 0.095, 0.03);
+    addPart(root, 0.14, 0.32, 0.15, mats.pants, legX, 0.32, 0);
+    addPart(root, 0.158, 0.115, 0.175, mats.armorDark, legX, 0.49, 0.018);
+    addPart(root, 0.13, 0.055, 0.025, mats.knuckle, legX, 0.49, 0.102);
     addPart(root, 0.16, 0.34, 0.17, mats.pants, legX, 0.7, 0);
   }
 
-  // Kemer ve el bombası keseleri
+  // Kemer, toka ve el bombası keseleri
   addPart(root, 0.38, 0.07, 0.24, mats.armorDark, 0, 0.88, 0);
+  addPart(root, 0.08, 0.055, 0.02, mats.knuckle, 0, 0.88, 0.125);
   addPart(root, 0.08, 0.1, 0.08, mats.sleeveAccent, -0.19, 0.86, 0.05);
   addPart(root, 0.08, 0.1, 0.08, mats.sleeveAccent, 0.19, 0.86, 0.05);
 
@@ -108,18 +159,20 @@ export function createCharacterModel(charDef) {
 
   addPart(upperBody, 0.38, 0.54, 0.22, mats.sleeve, 0, 0.27, 0);
   addPart(upperBody, 0.40 * bulk, 0.44, 0.26 * bulk, mats.vest, 0, 0.28, 0);
-  // Göğüs şarjör cepleri & sırt çantası/plaka
+  // Göğüs kapaklı şarjör cepleri, telsiz anteni & sırt plakası
   for (let i = -1; i <= 1; i += 1) {
     addPart(upperBody, 0.085, 0.14, 0.05, mats.sleeveAccent, i * 0.1, 0.2, 0.145 * bulk);
+    addPart(upperBody, 0.09, 0.032, 0.056, mats.armorDark, i * 0.1, 0.255, 0.147 * bulk);
   }
+  addPart(upperBody, 0.055, 0.11, 0.04, mats.armorDark, -0.14, 0.4, 0.145 * bulk);
+  addPart(upperBody, 0.01, 0.16, 0.01, mats.knuckle, -0.155, 0.52, 0.145 * bulk);
   addPart(upperBody, 0.28, 0.34, 0.09, mats.sleeveAccent, 0, 0.3, -0.16 * bulk);
 
-  // Omuz zırhı ve Türk bayrağı omuz arması
+  // Omuz zırhı ve sol omuzda dokulu Türk Bayrağı peçi
   for (const side of [-1, 1]) {
     addPart(upperBody, 0.13 * bulk, 0.14, 0.16 * bulk, mats.vest, side * 0.24 * bulk, 0.48, 0);
   }
-  addPart(upperBody, 0.016, 0.06, 0.085, mats.flagRed, -0.31 * bulk, 0.45, 0);
-  addPart(upperBody, 0.018, 0.028, 0.028, mats.flagWhite, -0.312 * bulk, 0.45, -0.01);
+  addPart(upperBody, 0.016, 0.072, 0.108, mats.flagPatch, -0.312 * bulk, 0.46, 0);
 
   // Baş ve karaktere özel kask/bere/vizör
   const headGroup = new THREE.Group();

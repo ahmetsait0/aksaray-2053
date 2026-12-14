@@ -33,26 +33,32 @@ export function createCharacterSelect({ onStartSolo }) {
   const loadout4El = document.getElementById('loadout-4');
   const startSoloBtn = document.getElementById('btn-start-solo');
 
-  // 3D Karakter Önizleme Sahnesi
+  // 3D Karakter Önizleme Sahnesi (Sinematik Tone Mapping & 3 Noktalı Işık)
   const previewRenderer = new THREE.WebGLRenderer({
     canvas: canvasEl,
     alpha: true,
     antialias: true,
   });
   previewRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  previewRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+  previewRenderer.toneMappingExposure = 1.15;
+  previewRenderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const previewScene = new THREE.Scene();
   const previewCamera = new THREE.PerspectiveCamera(36, 1, 0.1, 30);
   previewCamera.position.set(0, 1.15, 3.65);
   previewCamera.lookAt(0, 0.96, 0);
 
-  previewScene.add(new THREE.HemisphereLight(0xcdd8e8, 0x4b4238, 1.15));
-  const keyLight = new THREE.DirectionalLight(0xffe1be, 1.65);
-  keyLight.position.set(2.4, 3.6, 3.2);
+  previewScene.add(new THREE.HemisphereLight(0xd8e4f2, 0x3b3026, 0.85));
+  const keyLight = new THREE.DirectionalLight(0xffcf82, 2.35);
+  keyLight.position.set(2.8, 3.2, 2.6);
   previewScene.add(keyLight);
-  const rimLight = new THREE.DirectionalLight(0x7aa4d6, 0.9);
-  rimLight.position.set(-2.5, 2.2, -2.5);
+  const rimLight = new THREE.DirectionalLight(0x52a8ff, 2.1);
+  rimLight.position.set(-2.4, 2.5, -2.8);
   previewScene.add(rimLight);
+  const pedestalFill = new THREE.PointLight(0xffb454, 1.4, 4.5, 1.6);
+  pedestalFill.position.set(0, 0.35, 1.2);
+  previewScene.add(pedestalFill);
 
   // Taktik platform diski
   const pedestalGroup = new THREE.Group();

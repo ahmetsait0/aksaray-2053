@@ -1,63 +1,109 @@
 import * as THREE from 'three';
+import { getCharacterCamoTexture, getWeaponTextureSet } from '../player/characterTextures.js';
 
 /**
- * Silah parçaları için ortak düşük-orta poligon malzeme paleti üretir.
+ * Silah parçaları için çok materyalli PBR paleti üretir.
  */
 export function createWeaponMaterials() {
+  const tex = getWeaponTextureSet();
+
   return {
     darkMetal: new THREE.MeshStandardMaterial({
-      color: 0x20242a,
-      roughness: 0.45,
-      metalness: 0.72,
+      color: 0x22262d,
+      roughness: 0.36,
+      metalness: 0.78,
+      bumpMap: tex.steelBump,
+      bumpScale: 0.003,
     }),
     gunmetal: new THREE.MeshStandardMaterial({
-      color: 0x353b44,
-      roughness: 0.36,
-      metalness: 0.8,
+      color: 0x3b424c,
+      roughness: 0.32,
+      metalness: 0.82,
+      bumpMap: tex.steelBump,
+      bumpScale: 0.0035,
+    }),
+    titaniumDark: new THREE.MeshStandardMaterial({
+      color: 0x292f36,
+      roughness: 0.28,
+      metalness: 0.86,
+      bumpMap: tex.steelBump,
+      bumpScale: 0.0025,
     }),
     chrome: new THREE.MeshStandardMaterial({
-      color: 0xbac2cc,
-      roughness: 0.24,
-      metalness: 0.85,
+      color: 0xc8d0da,
+      roughness: 0.18,
+      metalness: 0.92,
+      bumpMap: tex.steelBump,
+      bumpScale: 0.002,
     }),
-    polymer: new THREE.MeshStandardMaterial({
-      color: 0x1a1c20,
-      roughness: 0.82,
-      metalness: 0.08,
-    }),
-    tanPolymer: new THREE.MeshStandardMaterial({
-      color: 0x6b5c46,
-      roughness: 0.78,
+    boreDark: new THREE.MeshStandardMaterial({
+      color: 0x070809,
+      roughness: 0.95,
       metalness: 0.1,
     }),
+    polymer: new THREE.MeshStandardMaterial({
+      color: 0x191b1f,
+      roughness: 0.84,
+      metalness: 0.06,
+      bumpMap: tex.polymerBump,
+      bumpScale: 0.004,
+    }),
+    tanPolymer: new THREE.MeshStandardMaterial({
+      color: 0x6c5d47,
+      roughness: 0.8,
+      metalness: 0.08,
+      bumpMap: tex.polymerBump,
+      bumpScale: 0.0035,
+    }),
     oliveMetal: new THREE.MeshStandardMaterial({
-      color: 0x3d4632,
-      roughness: 0.62,
-      metalness: 0.38,
+      color: 0x3d4732,
+      roughness: 0.56,
+      metalness: 0.42,
+      bumpMap: tex.steelBump,
+      bumpScale: 0.0025,
+    }),
+    ammoBox: new THREE.MeshStandardMaterial({
+      map: tex.ammoBoxMap,
+      roughness: 0.58,
+      metalness: 0.35,
+    }),
+    shellRed: new THREE.MeshStandardMaterial({
+      color: 0xb92222,
+      roughness: 0.42,
+      metalness: 0.12,
     }),
     brass: new THREE.MeshStandardMaterial({
-      color: 0xc9a042,
-      roughness: 0.3,
-      metalness: 0.88,
+      color: 0xd4aa48,
+      roughness: 0.24,
+      metalness: 0.9,
+    }),
+    pinYellow: new THREE.MeshStandardMaterial({
+      color: 0xf0be2e,
+      roughness: 0.26,
+      metalness: 0.82,
     }),
     redDot: new THREE.MeshStandardMaterial({
-      color: 0xff2222,
+      color: 0xff2929,
       emissive: 0xff2222,
-      emissiveIntensity: 3.0,
-      roughness: 0.2,
+      emissiveIntensity: 3.4,
+      roughness: 0.18,
+      toneMapped: false,
     }),
     greenPhosphor: new THREE.MeshStandardMaterial({
-      color: 0x39ff6a,
-      emissive: 0x39ff6a,
-      emissiveIntensity: 2.6,
-      roughness: 0.2,
+      color: 0x3eff72,
+      emissive: 0x34ff66,
+      emissiveIntensity: 2.9,
+      roughness: 0.18,
+      toneMapped: false,
     }),
     opticGlass: new THREE.MeshStandardMaterial({
-      color: 0x1e3c5c,
-      roughness: 0.12,
-      metalness: 0.35,
+      color: 0x265c8f,
+      emissive: 0x0b223d,
+      emissiveIntensity: 0.55,
+      roughness: 0.1,
+      metalness: 0.55,
       transparent: true,
-      opacity: 0.48,
+      opacity: 0.56,
     }),
   };
 }
@@ -149,6 +195,10 @@ function buildArmSegment({
   accentMat,
   gloveMat,
   knuckleMat,
+  skinMat,
+  watchDialMat,
+  charId,
+  isLeftArm,
   handAnchor,
   shoulderPos,
   handPos,
@@ -156,7 +206,7 @@ function buildArmSegment({
 }) {
   const armGroup = new THREE.Group();
 
-  // Önkol (omuzdan bileğe doğru yöneltilmiş parçalı kol + kamuflaj bantları)
+  // Önkol (omuzdan bileğe doğru yöneltilmiş kamuflaj dokulu parçalı kol)
   const dir = new THREE.Vector3().subVectors(handPos, shoulderPos);
   const len = dir.length();
   const mid = new THREE.Vector3()
@@ -172,18 +222,48 @@ function buildArmSegment({
 
   addBox(forearm, 0.072, 0.068, len * 0.86, sleeveMat, 0, 0, 0.02);
   addBox(forearm, 0.076, 0.026, len * 0.42, accentMat, 0, 0.012, 0.04);
-  addBox(forearm, 0.066, 0.062, 0.036, accentMat, 0, 0, -len * 0.43);
+  addBox(forearm, 0.068, 0.064, 0.038, accentMat, 0, 0, -len * 0.42);
+
+  // Kaya ve Polat için önkol üstü zırh plakası
+  if (charId === 'kaya' || charId === 'polat') {
+    addBox(forearm, 0.062, 0.016, len * 0.48, knuckleMat, 0, 0.038, -0.02);
+  }
+
+  // Sol bilekte karaktere özel taktik saat / paraşüt ipi bileklik
+  if (isLeftArm) {
+    if (charId === 'demir' || charId === 'sahin') {
+      addBox(forearm, 0.072, 0.068, 0.024, gloveMat, 0, 0, -len * 0.35);
+      addBox(forearm, 0.032, 0.012, 0.028, knuckleMat, 0, 0.036, -len * 0.35);
+      addBox(forearm, 0.02, 0.004, 0.018, watchDialMat, 0, 0.042, -len * 0.35);
+    } else if (charId === 'kartal') {
+      addBox(forearm, 0.073, 0.068, 0.028, accentMat, 0, 0, -len * 0.35);
+      addBox(forearm, 0.022, 0.01, 0.022, knuckleMat, 0, 0.036, -len * 0.35);
+    }
+  }
+
   armGroup.add(forearm);
 
-  // Taktik eldivenli el
+  // Taktik eldivenli el (Kartal & Şahin parmaksız eldiven, Kaya & Polat zırhlı eklem)
   const hand = new THREE.Group();
   hand.position.copy(handPos);
   hand.rotation.set(handEuler[0], handEuler[1], handEuler[2]);
 
+  const isFingerless = charId === 'kartal' || charId === 'sahin';
+  const fingerMat = isFingerless ? skinMat : gloveMat;
+
   addBox(hand, 0.048, 0.046, 0.075, gloveMat, 0, 0, 0);
-  addBox(hand, 0.052, 0.014, 0.042, knuckleMat, 0, 0.022, -0.012);
-  addBox(hand, 0.042, 0.034, 0.028, gloveMat, 0, -0.014, -0.038, 0.45, 0, 0);
-  addBox(hand, 0.018, 0.022, 0.04, gloveMat, -0.024, 0.01, -0.018, 0, 0.35, 0);
+  addBox(
+    hand,
+    charId === 'polat' || charId === 'kaya' ? 0.056 : 0.052,
+    charId === 'polat' || charId === 'kaya' ? 0.018 : 0.014,
+    0.044,
+    knuckleMat,
+    0,
+    0.023,
+    -0.012
+  );
+  addBox(hand, 0.042, 0.034, 0.028, fingerMat, 0, -0.014, -0.038, 0.45, 0, 0);
+  addBox(hand, 0.018, 0.022, 0.04, fingerMat, -0.024, 0.01, -0.018, 0, 0.35, 0);
 
   if (handAnchor) {
     // Pompalı el kundağı gibi hareketli parçaya göre yerel konuma dönüştür
@@ -197,30 +277,47 @@ function buildArmSegment({
 }
 
 /**
- * Seçili karakterin kamuflaj/zırh ve eldiven renklerine göre stilize FPS kollarını oluşturur.
+ * Seçili karakterin kamuflaj dokusu, bilek aksesuarı ve eldiven tipine göre FPS kollarını oluşturur.
  */
 export function createTacticalArms(characterDef, style, leftHandAnchor = null) {
   const armsRoot = new THREE.Group();
+  const charId = characterDef?.id || 'demir';
+  const camoTex = getCharacterCamoTexture(charId);
 
   const sleeveMat = new THREE.MeshStandardMaterial({
-    color: characterDef.sleeveColor,
-    roughness: 0.82,
-    metalness: 0.08,
+    color: 0xffffff,
+    map: camoTex,
+    bumpMap: camoTex,
+    bumpScale: 0.006,
+    roughness: 0.84,
+    metalness: 0.06,
   });
   const accentMat = new THREE.MeshStandardMaterial({
     color: characterDef.sleeveAccent,
+    bumpMap: camoTex,
+    bumpScale: 0.004,
     roughness: 0.78,
     metalness: 0.14,
   });
   const gloveMat = new THREE.MeshStandardMaterial({
     color: characterDef.gloveColor,
-    roughness: 0.68,
-    metalness: 0.15,
+    roughness: 0.66,
+    metalness: 0.16,
   });
   const knuckleMat = new THREE.MeshStandardMaterial({
     color: characterDef.knuckleColor,
-    roughness: 0.48,
-    metalness: 0.42,
+    roughness: 0.38,
+    metalness: 0.58,
+  });
+  const skinMat = new THREE.MeshStandardMaterial({
+    color: 0xc79a79,
+    roughness: 0.74,
+  });
+  const watchDialMat = new THREE.MeshStandardMaterial({
+    color: 0x35e8b2,
+    emissive: 0x1eb888,
+    emissiveIntensity: 1.5,
+    roughness: 0.25,
   });
 
   const presets = {
@@ -282,6 +379,10 @@ export function createTacticalArms(characterDef, style, leftHandAnchor = null) {
       accentMat,
       gloveMat,
       knuckleMat,
+      skinMat,
+      watchDialMat,
+      charId,
+      isLeftArm: false,
       handAnchor: null,
       shoulderPos: new THREE.Vector3(...cfg.rShoulder),
       handPos: new THREE.Vector3(...cfg.rHand),
@@ -295,6 +396,10 @@ export function createTacticalArms(characterDef, style, leftHandAnchor = null) {
       accentMat,
       gloveMat,
       knuckleMat,
+      skinMat,
+      watchDialMat,
+      charId,
+      isLeftArm: true,
       handAnchor: leftHandAnchor,
       shoulderPos: new THREE.Vector3(...cfg.lShoulder),
       handPos: new THREE.Vector3(...cfg.lHand),
