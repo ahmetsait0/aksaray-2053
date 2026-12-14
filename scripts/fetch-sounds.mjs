@@ -235,6 +235,8 @@ const SOUND_SPECS = [
   { key: 'zombie_groan', query: 'zombie groan', fallback: 'monster growl', minDur: 0.4, maxDur: 2.5 },
   { key: 'zombie_death', query: 'zombie death', fallback: 'monster roar', minDur: 0.4, maxDur: 2.5 },
   { key: 'shell_drop', query: 'coin clink', fallback: 'small metal drop', minDur: 0.08, maxDur: 1.0 },
+  { key: 'ambient_wind', query: 'cold wind blowing', fallback: 'desert wind', minDur: 8.0, maxDur: 45.0 },
+  { key: 'ambient_tunnel', query: 'subway tunnel drone', fallback: 'industrial hum drone', minDur: 8.0, maxDur: 45.0 },
 ];
 
 function loadEnvKey() {

@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { createWorldMaterials } from './materials.js';
 import {
   buildIntersection,
@@ -16,6 +17,7 @@ import { buildEnvironmentProps } from './props.js';
 import { buildSecretHatch, SHAFT_BOUNDS } from './secretHatch.js';
 import { buildSupplyStations } from './supplyStations.js';
 import { buildBoundaries, MAP_BOUNDS } from './boundaries.js';
+import { batchStaticGroup } from './staticBatcher.js';
 
 /**
  * Aksaray Atatürk Bulvarı & Bediüzzaman Caddesi Kavşağı haritasını,
@@ -33,13 +35,27 @@ export function createAksarayMap(scene, gameState, { maxAnisotropy = 8 } = {}) {
     maxAnisotropy
   );
   buildCenterIsland(scene, materials, colliders, SHAFT_BOUNDS);
-  const buildings = buildBuildings(scene, materials, colliders, maxAnisotropy);
-  const streetFurniture = buildStreetFurniture(scene, materials, colliders, {
+  const buildingsGroup = new THREE.Group();
+  buildingsGroup.name = 'buildings_static';
+  scene.add(buildingsGroup);
+  const buildings = buildBuildings(buildingsGroup, materials, colliders, maxAnisotropy);
+  batchStaticGroup(buildingsGroup);
+
+  const furnitureGroup = new THREE.Group();
+  furnitureGroup.name = 'street_furniture_static';
+  scene.add(furnitureGroup);
+  const streetFurniture = buildStreetFurniture(furnitureGroup, materials, colliders, {
     centerIslandRadius: CENTER_ISLAND_RADIUS,
     centerIslandHeight: CENTER_ISLAND_HEIGHT,
     getUnderpassGroundHeight,
   });
-  const karakol = buildKarakol(scene, materials, colliders, maxAnisotropy);
+  batchStaticGroup(furnitureGroup);
+
+  const karakolGroup = new THREE.Group();
+  karakolGroup.name = 'karakol_static';
+  scene.add(karakolGroup);
+  const karakol = buildKarakol(karakolGroup, materials, colliders, maxAnisotropy);
+  batchStaticGroup(karakolGroup);
   const outpost = buildOutpostDetails(scene, materials, maxAnisotropy);
   const props = buildEnvironmentProps(scene, materials, colliders, maxAnisotropy);
   const secretHatch = buildSecretHatch(scene, materials, colliders, gameState);

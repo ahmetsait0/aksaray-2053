@@ -200,7 +200,7 @@ export function createGrenadeManager({
       const selfDmg = Math.round(falloff * maxDamage * selfDamageScale);
       if (selfDmg > 0) {
         if (onPlayerDamage) {
-          onPlayerDamage(selfDmg, 0);
+          onPlayerDamage(selfDmg, 0, origin);
         } else {
           const armorAbsorb = Math.min(p.armor, selfDmg);
           p.armor = Math.max(0, p.armor - armorAbsorb);

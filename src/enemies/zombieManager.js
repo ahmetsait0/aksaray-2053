@@ -40,6 +40,8 @@ export function createZombieManager({
   audio,
   onPlayerDamage,
   onZombieDeathDrop,
+  onTunnelBreach,
+  onArmoredSpawn,
 }) {
   const pool = createZombieAssetPool();
   const recycledModels = { walker: [], runner: [], armored: [] };
@@ -127,6 +129,9 @@ export function createZombieManager({
     const nearPlayer = Math.hypot(pPos.x - x, pPos.z - z) < 25;
     setModelShadow(model, nearPlayer);
     zombieGroup.add(model.root);
+    if (typeDef.id === 'armored') {
+      onArmoredSpawn?.();
+    }
 
     const zombie = {
       id,
@@ -487,9 +492,9 @@ export function createZombieManager({
     return true;
   }
 
-  function applyPlayerMeleeDamage(amount) {
+  function applyPlayerMeleeDamage(amount, sourcePos = null) {
     if (onPlayerDamage) {
-      onPlayerDamage(amount, 0.18);
+      onPlayerDamage(amount, 0.18, sourcePos);
       return;
     }
     const p = gameState.player;
@@ -648,6 +653,9 @@ export function createZombieManager({
             if (z.pos.y < -0.5) z.pos.y = -5.5;
             updatePathForZombie(z, pPos, false);
           } else {
+            if (targetNodeId === 'shaft_top') {
+              onTunnelBreach?.();
+            }
             climbActive = true;
             const cx = -2.3;
             const cz = -3.5;
@@ -736,7 +744,7 @@ export function createZombieManager({
             z.attackTimer = z.type.attackCooldown;
             if (distPlayerXZ <= attackHitDist && distPlayerY < 1.9) {
               audio.playZombieAttack();
-              applyPlayerMeleeDamage(z.type.damage);
+              applyPlayerMeleeDamage(z.type.damage, z.pos);
             }
           }
         } else if (inAttackRange && z.attackTimer <= 0 && z.slowTimer <= 0 && !climbActive) {

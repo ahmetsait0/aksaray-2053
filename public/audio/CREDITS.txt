@@ -1,27 +1,13 @@
 Aksaray 2053: Son Karakol — CC0 Ses Kaynakları (Freesound.org)
-Güncelleme: 2026-12-13T16:46:34.773Z
+Güncelleme: 2026-12-14T20:06:16.269Z
 
-mpt76 Aday 1 (mpt76_1.mp3) | AR15 - Single Shot | Yazar: GeneralSigma | Süre: 0.723s | Lisans: CC0 | https://freesound.org/people/GeneralSigma/sounds/515322/
-mpt76 Aday 2 (mpt76_2.mp3) | AK47 Shot | Yazar: LeMudCrab | Süre: 0.599s | Lisans: CC0 | https://freesound.org/people/LeMudCrab/sounds/163457/
-mpt76 Aday 3 (mpt76_3.mp3) | AR15 pistol shot | Yazar: michorvath | Süre: 0.909s | Lisans: CC0 | https://freesound.org/people/michorvath/sounds/427598/
-shotgun Aday 1 (shotgun_1.mp3) | Shotgun Shot sfx | Yazar: lumikon | Süre: 1.234s | Lisans: CC0 | https://freesound.org/people/lumikon/sounds/564480/
-shotgun Aday 2 (shotgun_2.mp3) | Shoot | Yazar: D4XX | Süre: 0.417s | Lisans: CC0 | https://freesound.org/people/D4XX/sounds/658858/
-shotgun Aday 3 (shotgun_3.mp3) | Shotgun Blast 1 | Yazar: magnuswaker | Süre: 1.36s | Lisans: CC0 | https://freesound.org/people/magnuswaker/sounds/523091/
-sniper Aday 1 (sniper_1.mp3) | Sniper Shot | Yazar: LeMudCrab | Süre: 0.672s | Lisans: CC0 | https://freesound.org/people/LeMudCrab/sounds/163460/
-sniper Aday 2 (sniper_2.mp3) | Sniper Shot in Field 3 (M2010 Enhanced Sniper Rifle ESR) | Yazar: qubodup | Süre: 1.445s | Lisans: CC0 | https://freesound.org/people/qubodup/sounds/855608/
-sniper Aday 3 (sniper_3.mp3) | Sniper Shot in Field 1 (M2010 Enhanced Sniper Rifle ESR) | Yazar: qubodup | Süre: 1.42s | Lisans: CC0 | https://freesound.org/people/qubodup/sounds/855606/
-smg Aday 1 (smg_1.mp3) | Gunshot_001.wav | Yazar: Brokenphono | Süre: 0.666s | Lisans: CC0 | https://freesound.org/people/Brokenphono/sounds/344143/
-smg Aday 2 (smg_2.mp3) | Gunshot_002.wav | Yazar: Brokenphono | Süre: 0.569s | Lisans: CC0 | https://freesound.org/people/Brokenphono/sounds/344142/
-smg Aday 3 (smg_3.mp3) | PPSh Shooting.wav | Yazar: coolabc | Süre: 0.567s | Lisans: CC0 | https://freesound.org/people/coolabc/sounds/579531/
-lmg Aday 1 (lmg_1.mp3) | Single Gunshot 3.wav | Yazar: morganpurkis | Süre: 0.922s | Lisans: CC0 | https://freesound.org/people/morganpurkis/sounds/371041/
-lmg Aday 2 (lmg_2.mp3) | Single Gunshot 5.2.wav | Yazar: morganpurkis | Süre: 0.646s | Lisans: CC0 | https://freesound.org/people/morganpurkis/sounds/386845/
-lmg Aday 3 (lmg_3.mp3) | machinegun.wav | Yazar: Tissman | Süre: 0.356s | Lisans: CC0 | https://freesound.org/people/Tissman/sounds/444674/
-deagle Aday 1 (deagle_1.mp3) | 357 Magnum Revolver Gunshot | Yazar: Shark_Anthony | Süre: 0.902s | Lisans: CC0 | https://freesound.org/people/Shark_Anthony/sounds/683186/
-deagle Aday 2 (deagle_2.mp3) | Desert Eagle Gunshot | Yazar: elliotlp | Süre: 0.816s | Lisans: CC0 | https://freesound.org/people/elliotlp/sounds/330634/
-deagle Aday 3 (deagle_3.mp3) | A .22LR Revolver being shot once | Yazar: serøutōnin--deprivəd | Süre: 1.012s | Lisans: CC0 | https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/881368/
-pistol Aday 1 (pistol_1.mp3) | handgun-one-shot.wav | Yazar: DeltaCode | Süre: 0.456s | Lisans: CC0 | https://freesound.org/people/DeltaCode/sounds/668348/
-pistol Aday 2 (pistol_2.mp3) | shotgun-one-shot.wav | Yazar: DeltaCode | Süre: 0.719s | Lisans: CC0 | https://freesound.org/people/DeltaCode/sounds/668353/
-pistol Aday 3 (pistol_3.mp3) | 9MM, Pop Shot | Yazar: AudioWay | Süre: 0.547s | Lisans: CC0 | https://freesound.org/people/AudioWay/sounds/470198/
+mpt76.mp3 | Mevcut dosya korundu
+shotgun.mp3 | Mevcut dosya korundu
+sniper.mp3 | Mevcut dosya korundu
+smg.mp3 | Mevcut dosya korundu
+lmg.mp3 | Mevcut dosya korundu
+deagle.mp3 | Mevcut dosya korundu
+pistol.mp3 | Mevcut dosya korundu
 shotgun_pump.mp3 | Mevcut dosya korundu
 reload.mp3 | Mevcut dosya korundu
 empty_click.mp3 | Mevcut dosya korundu
@@ -36,3 +22,5 @@ hit_armor.mp3 | Mevcut dosya korundu
 zombie_groan.mp3 | Mevcut dosya korundu
 zombie_death.mp3 | Mevcut dosya korundu
 shell_drop.mp3 | Mevcut dosya korundu
+ambient_wind.mp3 | Howling Wind | Yazar: Kodack | Lisans: CC0 | https://freesound.org/people/Kodack/sounds/256862/
+ambient_tunnel.mp3 | Ominous Drone | Yazar: SilverIllusionist | Lisans: CC0 | https://freesound.org/people/SilverIllusionist/sounds/693405/

@@ -1,6 +1,12 @@
+import {
+  COMPASS_LANDMARKS,
+  ROLE_RANK_ICONS,
+  WEAPON_SILHOUETTES,
+} from './hudIcons.js';
+
 /**
- * Askeri tarzda HUD: nişangâh, canlı FPS, can/zırh, 4 slotlu silah/bıçak/bomba paneli,
- * KNT-76 dürbün katmanı ve duraklatma ekranı.
+ * 2053 Askeri Vizör HUD: taktik pusula, hasar yönü göstergesi, telsiz altyazı bandı,
+ * segmentli can/zırh, 4 slotlu silah/siluet paneli, KNT-76 dürbün ve F3 telemetri.
  */
 export function createHud({
   gameState,
@@ -11,14 +17,32 @@ export function createHud({
   onVolumeChange,
   onSensitivityChange,
   onGraphicsQualityChange,
+  onRadioVoiceToggle,
 }) {
   const hudEl = document.getElementById('hud');
+  const chipFpsEl = document.getElementById('chip-fps');
+  const devPanelEl = document.getElementById('hud-dev');
   const fpsEl = document.getElementById('stat-fps');
+  const msEl = document.getElementById('stat-ms');
+  const zombiesEl = document.getElementById('stat-zombies');
+  const drawCallsEl = document.getElementById('stat-drawcalls');
+  const trianglesEl = document.getElementById('stat-triangles');
   const stanceEl = document.getElementById('stat-stance');
   const coordsEl = document.getElementById('stat-coords');
   const flashlightEl = document.getElementById('stat-flashlight');
   const killsEl = document.getElementById('stat-kills');
   const headshotsEl = document.getElementById('stat-headshots');
+  const vitalsKillsEl = document.getElementById('vitals-kills');
+  const vitalsHeadshotsEl = document.getElementById('vitals-headshots');
+
+  const compassStripEl = document.getElementById('compass-strip');
+  const compassLandmarksEl = document.getElementById('compass-landmarks');
+  const compassDegEl = document.getElementById('compass-deg');
+  const damageIndicatorsEl = document.getElementById('damage-indicators');
+
+  const radioBannerEl = document.getElementById('radio-banner');
+  const radioSenderEl = document.getElementById('radio-sender');
+  const radioTextEl = document.getElementById('radio-text');
 
   const waveNumberEl = document.getElementById('wave-number');
   const waveRemainingEl = document.getElementById('wave-remaining');
@@ -29,6 +53,7 @@ export function createHud({
   const killFeedEl = document.getElementById('kill-feed');
   const damageVignetteEl = document.getElementById('damage-vignette');
 
+  const vitalsRankIconEl = document.getElementById('vitals-rank-icon');
   const vitalsCharNameEl = document.getElementById('vitals-char-name');
   const vitalsCharRoleEl = document.getElementById('vitals-char-role');
   const healthEl = document.getElementById('stat-health');
@@ -44,6 +69,7 @@ export function createHud({
   const charRoleEl = document.getElementById('weapon-char-role');
   const weaponNameEl = document.getElementById('weapon-name');
   const weaponSubEl = document.getElementById('weapon-subtitle');
+  const weaponSilhouetteEl = document.getElementById('weapon-silhouette');
   const ammoMagEl = document.getElementById('ammo-mag');
   const ammoSepEl = document.getElementById('ammo-sep');
   const ammoReserveEl = document.getElementById('ammo-reserve');
@@ -69,6 +95,7 @@ export function createHud({
   const sensLabel = document.getElementById('pause-sens-label');
   const pauseVolSlider = document.getElementById('pause-volume-slider');
   const pauseVolLabel = document.getElementById('pause-volume-label');
+  const radioToggleBtn = document.getElementById('pause-radio-toggle');
   const qualityGroupEl = document.getElementById('pause-quality-group');
   const qualityLabelEl = document.getElementById('pause-quality-label');
   const qualityHintEl = document.getElementById('pause-quality-hint');
@@ -106,6 +133,55 @@ export function createHud({
   let lastHitSeq = 0;
   let popTimer = 0;
   let lastFeedSignature = '';
+  let lastWeaponIconId = '';
+  let lastCharIconId = '';
+
+  // Pusula derece şeridi ve 4 Aksaray işaret düğümünü 1 kez oluştur (60 FPS DOM dostu)
+  const COMPASS_TICKS = [];
+  const CARDINALS = {
+    0: { label: 'K', isNorth: true },
+    45: { label: 'KD' },
+    90: { label: 'D' },
+    135: { label: 'GD' },
+    180: { label: 'G' },
+    225: { label: 'GB' },
+    270: { label: 'B' },
+    315: { label: 'KB' },
+  };
+  if (compassStripEl) {
+    for (let deg = 0; deg < 360; deg += 15) {
+      const span = document.createElement('span');
+      const card = CARDINALS[deg];
+      span.className = `compass-tick${card ? ' is-cardinal' : ''}${card?.isNorth ? ' is-north' : ''}`;
+      span.textContent = card ? card.label : `${deg}`;
+      compassStripEl.appendChild(span);
+      COMPASS_TICKS.push({ deg, el: span });
+    }
+  }
+  const LANDMARK_NODES = [];
+  if (compassLandmarksEl) {
+    for (const lm of COMPASS_LANDMARKS) {
+      const el = document.createElement('span');
+      el.className = 'compass-landmark';
+      el.style.color = lm.color;
+      el.style.borderBottom = `2px solid ${lm.color}`;
+      el.textContent = lm.label;
+      compassLandmarksEl.appendChild(el);
+      LANDMARK_NODES.push({ ...lm, el });
+    }
+  }
+
+  // Yönlü hasar göstergesi havuzu (max 5 eşzamanlı yay)
+  const DAMAGE_ARCS = [];
+  if (damageIndicatorsEl) {
+    for (let i = 0; i < 5; i += 1) {
+      const arc = document.createElement('div');
+      arc.className = 'damage-arc';
+      arc.style.opacity = '0';
+      damageIndicatorsEl.appendChild(arc);
+      DAMAGE_ARCS.push(arc);
+    }
+  }
 
   function requestStart(e) {
     e.stopPropagation();
@@ -155,6 +231,12 @@ export function createHud({
     }
   }
 
+  function handleRadioToggle(e) {
+    e.stopPropagation();
+    const next = !Boolean(gameState.settings?.radioVoiceEnabled);
+    onRadioVoiceToggle?.(next);
+  }
+
   function syncSettingsUI() {
     if (sensSlider) {
       const sVal = gameState.settings?.sensitivity ?? 1.0;
@@ -165,6 +247,12 @@ export function createHud({
       const pct = Math.round((gameState.settings?.volume ?? 0.38) * 100);
       pauseVolSlider.value = String(pct);
       pauseVolLabel.textContent = `${pct}%`;
+    }
+    if (radioToggleBtn) {
+      const on = Boolean(gameState.settings?.radioVoiceEnabled ?? true);
+      radioToggleBtn.textContent = on ? 'AÇIK' : 'KAPALI';
+      radioToggleBtn.classList.toggle('is-active', on);
+      radioToggleBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
     const q = gameState.settings?.graphicsQuality || 'medium';
     const meta = QUALITY_UI_META[q] || QUALITY_UI_META.medium;
@@ -184,6 +272,7 @@ export function createHud({
   returnMenuBtn.addEventListener('click', handleReturnMenu);
   sensSlider?.addEventListener('input', handleSensInput);
   pauseVolSlider?.addEventListener('input', handlePauseVolInput);
+  radioToggleBtn?.addEventListener('click', handleRadioToggle);
   qualityGroupEl?.addEventListener('click', handleQualityClick);
   goRestartBtn?.addEventListener('click', handleRestart);
   goMenuBtn?.addEventListener('click', handleReturnMenu);
@@ -238,16 +327,101 @@ export function createHud({
 
     if (elapsedAccum >= 0.2) {
       const fps = Math.round(frameCounter / elapsedAccum);
+      const frameMs = (elapsedAccum / frameCounter) * 1000;
       gameState.perf.fps = fps;
-      gameState.perf.frameMs = (elapsedAccum / frameCounter) * 1000;
-      fpsEl.textContent = String(fps);
+      gameState.perf.frameMs = frameMs;
+      if (chipFpsEl) chipFpsEl.textContent = String(fps);
+      if (fpsEl) fpsEl.textContent = String(fps);
+      if (msEl) msEl.textContent = `(${frameMs.toFixed(1)}ms)`;
       frameCounter = 0;
       elapsedAccum = 0;
     }
 
     const p = gameState.player;
     const wave = gameState.wave;
-    coordsEl.textContent = `${p.position.x.toFixed(2)} / ${p.position.y.toFixed(2)} / ${p.position.z.toFixed(2)}`;
+
+    // F3 Geliştirici Performans Paneli
+    const showDev = Boolean(gameState.ui.showDevTelemetry);
+    devPanelEl?.classList.toggle('is-hidden', !showDev);
+    if (showDev) {
+      if (zombiesEl) zombiesEl.textContent = String(gameState.world.activeZombies ?? 0);
+      if (drawCallsEl) drawCallsEl.textContent = String(gameState.perf.drawCalls ?? 0);
+      if (trianglesEl) {
+        const tris = gameState.perf.triangles ?? 0;
+        trianglesEl.textContent = tris >= 1000 ? `${(tris / 1000).toFixed(1)}k` : String(tris);
+      }
+      if (coordsEl) {
+        coordsEl.textContent = `${p.position.x.toFixed(2)} / ${p.position.y.toFixed(2)} / ${p.position.z.toFixed(2)}`;
+      }
+    }
+
+    // Üst Taktik Pusula Çubuğu (0° = Kuzey -Z, 90° = Doğu +X, 180° = Güney +Z, 270° = Batı -X)
+    const headingDeg = (((-p.yaw * 180) / Math.PI) % 360 + 360) % 360;
+    if (compassDegEl) {
+      compassDegEl.textContent = `${String(Math.round(headingDeg) % 360).padStart(3, '0')}°`;
+    }
+    for (let i = 0; i < COMPASS_TICKS.length; i += 1) {
+      const t = COMPASS_TICKS[i];
+      const delta = ((t.deg - headingDeg + 540) % 360) - 180;
+      if (Math.abs(delta) > 78) {
+        t.el.style.opacity = '0';
+      } else {
+        t.el.style.opacity = '1';
+        t.el.style.left = `${50 + (delta / 75) * 50}%`;
+      }
+    }
+    for (let i = 0; i < LANDMARK_NODES.length; i += 1) {
+      const lm = LANDMARK_NODES[i];
+      const dx = lm.x - p.position.x;
+      const dz = lm.z - p.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 4) {
+        lm.el.style.opacity = '0';
+        continue;
+      }
+      const bearing = (((Math.atan2(dx, -dz) * 180) / Math.PI) % 360 + 360) % 360;
+      const delta = ((bearing - headingDeg + 540) % 360) - 180;
+      if (Math.abs(delta) > 74) {
+        lm.el.style.opacity = '0';
+      } else {
+        lm.el.style.opacity = '0.95';
+        lm.el.style.left = `${50 + (delta / 75) * 50}%`;
+      }
+    }
+
+    // Hasar Yön Göstergesi (ekran ortasında saldırı yönüne dönen kırmızı yaylar)
+    const indicators = gameState.ui.damageIndicators || [];
+    for (let i = 0; i < DAMAGE_ARCS.length; i += 1) {
+      const arcEl = DAMAGE_ARCS[i];
+      const item = indicators[i];
+      if (!item || !gameState.isLocked) {
+        arcEl.style.opacity = '0';
+      } else {
+        const relDeg = ((item.bearingDeg - headingDeg + 540) % 360) - 180;
+        const alpha = Math.max(0, Math.min(1, item.timer / Math.max(0.1, item.maxTimer)));
+        arcEl.style.opacity = alpha.toFixed(3);
+        arcEl.style.transform = `rotate(${relDeg.toFixed(1)}deg)`;
+      }
+    }
+
+    // Askeri Telsiz Altyazı Bandı
+    const rb = gameState.ui.radioBanner;
+    const showRadio = Boolean(rb && rb.timer > 0 && gameState.phase === 'playing');
+    if (radioBannerEl) {
+      radioBannerEl.classList.toggle('is-hidden', !showRadio);
+      radioBannerEl.classList.toggle('tone-danger', rb?.tone === 'danger');
+      radioBannerEl.classList.toggle('tone-alert', rb?.tone === 'alert');
+      radioBannerEl.classList.toggle('tone-warn', rb?.tone === 'warn');
+      if (showRadio) {
+        if (radioSenderEl) radioSenderEl.textContent = `[${rb.sender}]`;
+        if (radioTextEl) radioTextEl.textContent = `"${rb.text}"`;
+      }
+    }
+
+    if (vitalsRankIconEl && lastCharIconId !== p.characterId) {
+      lastCharIconId = p.characterId;
+      vitalsRankIconEl.innerHTML = ROLE_RANK_ICONS[p.characterId] || ROLE_RANK_ICONS.demir;
+    }
     vitalsCharNameEl.textContent = p.characterName.toUpperCase();
     vitalsCharRoleEl.textContent = p.characterRole.toUpperCase();
     healthEl.textContent = String(Math.max(0, Math.round(p.health)));
@@ -256,8 +430,12 @@ export function createHud({
     const maxAp = Math.max(1, p.maxArmor || 50);
     barArmorEl.style.width = `${Math.max(0, Math.min(100, (p.armor / maxAp) * 100))}%`;
 
-    killsEl.textContent = String(gameState.stats.kills ?? 0);
-    headshotsEl.textContent = String(gameState.stats.headshots ?? 0);
+    const killsStr = String(gameState.stats.kills ?? 0);
+    const hsStr = String(gameState.stats.headshots ?? 0);
+    if (killsEl) killsEl.textContent = killsStr;
+    if (headshotsEl) headshotsEl.textContent = hsStr;
+    if (vitalsKillsEl) vitalsKillsEl.textContent = killsStr;
+    if (vitalsHeadshotsEl) vitalsHeadshotsEl.textContent = hsStr;
 
     waveNumberEl.textContent = String(wave.number ?? 1);
     waveRemainingEl.textContent = String(wave.remaining ?? 0);
@@ -331,9 +509,11 @@ export function createHud({
       interactEl.classList.add('is-hidden');
     }
 
-    flashlightEl.textContent = p.flashlightOn ? 'AÇIK' : 'KAPALI';
-    flashlightEl.classList.toggle('is-on', p.flashlightOn);
-    flashlightEl.classList.toggle('is-off', !p.flashlightOn);
+    if (flashlightEl) {
+      flashlightEl.textContent = p.flashlightOn ? 'FENER [T]: AÇIK' : 'FENER [T]: KAPALI';
+      flashlightEl.classList.toggle('is-on', p.flashlightOn);
+      flashlightEl.classList.toggle('is-off', !p.flashlightOn);
+    }
 
     // Silah ve 4'lü teçhizat paneli
     const w = p.weapon;
@@ -341,6 +521,11 @@ export function createHud({
     charRoleEl.textContent = p.characterRole.toUpperCase();
     weaponNameEl.textContent = w.name;
     weaponSubEl.textContent = w.subtitle;
+    if (weaponSilhouetteEl && lastWeaponIconId !== w.activeId) {
+      lastWeaponIconId = w.activeId;
+      weaponSilhouetteEl.innerHTML =
+        WEAPON_SILHOUETTES[w.activeId] || WEAPON_SILHOUETTES.mpt76;
+    }
 
     if (w.isMelee) {
       ammoMagEl.textContent = 'YAKIN';
@@ -357,8 +542,9 @@ export function createHud({
       ammoMagEl.textContent = String(w.mag);
       ammoSepEl.textContent = '/';
       ammoReserveEl.textContent = String(w.reserve);
+      const isQuarterLow = w.magSize > 0 && w.mag / w.magSize <= 0.25;
       ammoMagEl.classList.toggle('is-empty', w.mag === 0);
-      ammoMagEl.classList.toggle('is-low', w.lowAmmo);
+      ammoMagEl.classList.toggle('is-low', Boolean(w.lowAmmo || isQuarterLow));
     }
 
     if (w.isReloading) {
@@ -413,6 +599,7 @@ export function createHud({
     returnMenuBtn.removeEventListener('click', handleReturnMenu);
     sensSlider?.removeEventListener('input', handleSensInput);
     pauseVolSlider?.removeEventListener('input', handlePauseVolInput);
+    radioToggleBtn?.removeEventListener('click', handleRadioToggle);
     qualityGroupEl?.removeEventListener('click', handleQualityClick);
     goRestartBtn?.removeEventListener('click', handleRestart);
     goMenuBtn?.removeEventListener('click', handleReturnMenu);

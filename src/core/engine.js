@@ -46,6 +46,7 @@ export function createEngine(container, initialQuality = loadSavedQuality()) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.autoClear = false;
+  renderer.info.autoReset = false;
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -192,6 +193,7 @@ export function createEngine(container, initialQuality = loadSavedQuality()) {
   }
 
   function render() {
+    renderer.info.reset();
     if (useComposer && composer) {
       composer.render();
       return;
@@ -204,6 +206,13 @@ export function createEngine(container, initialQuality = loadSavedQuality()) {
       renderer.clearDepth();
       overlayRenderer(renderer);
     }
+  }
+
+  function getRenderStats() {
+    return {
+      calls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+    };
   }
 
   function dispose() {
@@ -230,6 +239,7 @@ export function createEngine(container, initialQuality = loadSavedQuality()) {
     updateAtmosphere,
     precompile,
     render,
+    getRenderStats,
     dispose,
   };
 }

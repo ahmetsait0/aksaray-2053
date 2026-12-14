@@ -12,7 +12,7 @@
     <section id="char-select-screen" aria-label="Karakter Seçim Ekranı">
       <header class="cs-header">
         <div>
-          <div class="cs-kicker">FAZ 2 • SON SAVUNMA HATTI</div>
+          <div class="cs-kicker">FAZ 3 • AKSARAY SON SAVUNMA HATTI</div>
           <h1 class="cs-title">AKSARAY 2053: SON KARAKOL</h1>
         </div>
         <div class="cs-coords">38.3685°K 34.0297°D • ATATÜRK BLV. KAVŞAĞI</div>
@@ -77,35 +77,59 @@
 
     <div id="hud" class="is-menu" aria-live="off">
       <div id="damage-vignette" aria-hidden="true"></div>
+      <div id="damage-indicators" aria-hidden="true"></div>
 
-      <aside id="hud-stats" class="hud-panel" aria-label="Oyuncu ve Performans Bilgisi">
+      <div id="hud-fps-chip" class="hud-chip" aria-label="Canlı FPS">
+        <span class="chip-label">FPS</span>
+        <strong id="chip-fps">60</strong>
+        <span class="chip-hint">[F3]</span>
+      </div>
+
+      <aside id="hud-dev" class="hud-panel is-hidden" aria-label="Geliştirici Performans Bilgisi">
         <div class="hud-header">
-          <span class="hud-tag">KARAKOL-01</span>
+          <span class="hud-tag">TELEMETRİ [F3]</span>
           <span class="hud-subtag">38.3685°K 34.0297°D</span>
         </div>
         <div class="stat-grid">
           <div class="stat-item">
-            <span class="stat-label">FPS</span>
-            <span id="stat-fps" class="stat-value">0</span>
+            <span class="stat-label">FPS / MS</span>
+            <span class="stat-value"><span id="stat-fps">0</span> <small id="stat-ms">(0ms)</small></span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">AKTİF ZOMBİ</span>
+            <span id="stat-zombies" class="stat-value">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">DRAW CALL</span>
+            <span id="stat-drawcalls" class="stat-value">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">ÜÇGEN</span>
+            <span id="stat-triangles" class="stat-value">0</span>
           </div>
           <div class="stat-item">
             <span class="stat-label">DURUŞ</span>
             <span id="stat-stance" class="stat-value">AYAKTA</span>
           </div>
-          <div class="stat-item stat-item-wide">
-            <span class="stat-label">KONUM (X / Y / Z)</span>
-            <span id="stat-coords" class="stat-value">0.00 / 0.00 / 10.00</span>
-          </div>
-          <div class="stat-item">
-            <span class="stat-label">TAKTİK FENER [T]</span>
-            <span id="stat-flashlight" class="stat-value is-off">KAPALI</span>
-          </div>
           <div class="stat-item">
             <span class="stat-label">LEŞ / KAFA</span>
             <span class="stat-value"><span id="stat-kills">0</span> / <span id="stat-headshots">0</span></span>
           </div>
+          <div class="stat-item stat-item-wide">
+            <span class="stat-label">KONUM (X / Y / Z)</span>
+            <span id="stat-coords" class="stat-value">0.00 / 0.00 / 10.00</span>
+          </div>
         </div>
       </aside>
+
+      <div id="hud-compass" aria-label="Taktik Pusula">
+        <div class="compass-frame">
+          <div id="compass-strip" class="compass-strip"></div>
+          <div id="compass-landmarks" class="compass-landmarks"></div>
+          <div class="compass-needle"></div>
+        </div>
+        <div id="compass-deg" class="compass-deg">000°</div>
+      </div>
 
       <header id="hud-wave" class="hud-panel" aria-label="Dalga ve Skor Bilgisi">
         <div class="wave-cell">
@@ -131,26 +155,46 @@
 
       <ul id="kill-feed" aria-label="Öldürme Akışı" aria-live="off"></ul>
 
-      <aside id="hud-vitals" class="hud-panel" aria-label="Sağlık ve Zırh">
-        <div class="hud-header">
-          <span id="vitals-char-name" class="hud-tag">UZM. ÇVŞ. DEMİR</span>
-          <span id="vitals-char-role" class="hud-subtag">TAARRUZ</span>
+      <aside id="hud-vitals" class="hud-panel hud-visor" aria-label="Sağlık ve Zırh">
+        <div class="hud-header vitals-header">
+          <div class="vitals-id-group">
+            <span id="vitals-rank-icon" class="vitals-rank-icon" aria-hidden="true"></span>
+            <div>
+              <div id="vitals-char-name" class="hud-tag">UZM. ÇVŞ. DEMİR</div>
+              <div id="vitals-char-role" class="hud-subtag">TAARRUZ</div>
+            </div>
+          </div>
+          <span id="stat-flashlight" class="flashlight-pill is-off">FENER [T]: KAPALI</span>
         </div>
         <div class="vital-row">
           <div class="vital-top">
             <span class="vital-label">CAN (HP)</span>
             <span id="stat-health" class="vital-num">100</span>
           </div>
-          <div class="vital-track"><div id="bar-health" class="vital-fill vital-hp"></div></div>
+          <div class="vital-track vital-segmented"><div id="bar-health" class="vital-fill vital-hp"></div></div>
         </div>
         <div class="vital-row">
           <div class="vital-top">
             <span class="vital-label">ZIRH (AP)</span>
             <span id="stat-armor" class="vital-num">50</span>
           </div>
-          <div class="vital-track"><div id="bar-armor" class="vital-fill vital-ap"></div></div>
+          <div class="vital-track vital-segmented"><div id="bar-armor" class="vital-fill vital-ap"></div></div>
+        </div>
+        <div class="vitals-footer">
+          <span>LEŞ: <strong id="vitals-kills">0</strong></span>
+          <span>KAFA: <strong id="vitals-headshots">0</strong></span>
         </div>
       </aside>
+
+      <div id="radio-banner" class="is-hidden" aria-live="polite">
+        <div class="radio-waves" aria-hidden="true">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <div class="radio-body">
+          <div id="radio-sender" class="radio-sender">[KARARGÂH]</div>
+          <div id="radio-text" class="radio-text"></div>
+        </div>
+      </div>
 
       <div id="sniper-scope" aria-hidden="true">
         <div class="scope-vignette"></div>
@@ -205,22 +249,25 @@
         </ul>
       </aside>
 
-      <aside id="hud-weapon" class="hud-panel" aria-label="Karakter ve Silah Bilgisi">
+      <aside id="hud-weapon" class="hud-panel hud-visor" aria-label="Karakter ve Silah Bilgisi">
         <div class="hud-header">
           <span id="weapon-char-name" class="hud-tag">UZM. ÇVŞ. DEMİR</span>
           <span id="weapon-char-role" class="hud-subtag">TAARRUZ</span>
         </div>
         <div class="weapon-title-row">
-          <div>
+          <div class="weapon-title-meta">
             <div id="weapon-name" class="weapon-name">MPT-76</div>
             <div id="weapon-subtitle" class="weapon-subtitle">2053 Piyade Tüfeği</div>
           </div>
-          <span id="ammo-alert" class="ammo-alert is-hidden">MERMİ BİTTİ [R]</span>
+          <div id="weapon-silhouette" class="weapon-silhouette" aria-hidden="true"></div>
         </div>
-        <div class="ammo-readout">
-          <span id="ammo-mag" class="ammo-mag">25</span>
-          <span id="ammo-sep" class="ammo-sep">/</span>
-          <span id="ammo-reserve" class="ammo-reserve">150</span>
+        <div class="ammo-top-row">
+          <div class="ammo-readout">
+            <span id="ammo-mag" class="ammo-mag">25</span>
+            <span id="ammo-sep" class="ammo-sep">/</span>
+            <span id="ammo-reserve" class="ammo-reserve">150</span>
+          </div>
+          <span id="ammo-alert" class="ammo-alert is-hidden">MERMİ BİTTİ [R]</span>
         </div>
         <div class="reload-track">
           <div id="reload-bar-fill" class="reload-fill"></div>
@@ -294,6 +341,14 @@
             </span>
             <input id="pause-volume-slider" type="range" min="0" max="100" value="38" />
           </label>
+          <div class="pause-setting-row pause-toggle-row">
+            <span class="pause-setting-head">
+              <span>TELSİZ SESLİ ANONS</span>
+              <button id="pause-radio-toggle" type="button" class="quality-btn radio-toggle-btn is-active" aria-pressed="true">
+                AÇIK
+              </button>
+            </span>
+          </div>
         </div>
 
         <button id="start-btn" type="button">DEVAM ET</button>
@@ -307,7 +362,7 @@
           KARAKTER DEĞİŞTİR (ANA MENÜ)
         </button>
         <p class="overlay-note">
-          Duraklatmak için <kbd>ESC</kbd>, rota ağı için <kbd>B</kbd> tuşuna bas.
+          Duraklatmak için <kbd>ESC</kbd>, performans için <kbd>F3</kbd>, rota ağı için <kbd>B</kbd> tuşuna bas.
         </p>
       </div>
     </div>

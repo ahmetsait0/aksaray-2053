@@ -26,3 +26,5 @@ Desteklenen 21 dosya adı:
 - zombie_groan.mp3 (veya .wav / .ogg)
 - zombie_death.mp3 (veya .wav / .ogg)
 - shell_drop.mp3 (veya .wav / .ogg)
+- ambient_wind.mp3 (veya .wav / .ogg)
+- ambient_tunnel.mp3 (veya .wav / .ogg)

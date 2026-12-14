@@ -11,6 +11,7 @@ export function createGameState() {
       sensitivity: 1.0,
       volume: 0.38,
       graphicsQuality: 'medium',
+      radioVoiceEnabled: true,
     },
     wave: {
       number: 1,
@@ -92,11 +93,16 @@ export function createGameState() {
       headshotBanner: null,
       killPulseTimer: 0,
       damageFlash: 0,
+      damageIndicators: [],
+      radioBanner: null,
+      showDevTelemetry: false,
       killFeed: [],
     },
     perf: {
       fps: 0,
       frameMs: 0,
+      drawCalls: 0,
+      triangles: 0,
     },
   };
 }
