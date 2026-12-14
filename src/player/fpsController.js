@@ -530,6 +530,8 @@ export function createFpsController({
     fovPunch = 0;
     recoilRecoverPitch = 0;
     recoilRecoverYaw = 0;
+    camera.fov = BASE_FOV;
+    camera.updateProjectionMatrix();
     clearInputs();
     syncCamera(0);
   }

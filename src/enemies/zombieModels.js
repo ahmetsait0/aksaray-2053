@@ -310,6 +310,7 @@ export function createZombieAssetPool() {
     hitFlashMat,
     sharedMats,
     perTypeMats,
+    variantCounter: 0,
     dispose,
   };
 }
@@ -321,7 +322,7 @@ function addZombiePart(parent, geo, mat, x, y, z, zombieId, hitZone, flashList, 
   mesh.receiveShadow = true;
   mesh.userData.zombieId = zombieId;
   mesh.userData.hitZone = hitZone;
-  mesh.userData.baseMaterial = mat;
+  mesh.userData.baseMaterial = mesh.material;
   parent.add(mesh);
   if (flashList) flashList.push(mesh);
   if (shadowList) shadowList.push(mesh);
@@ -337,9 +338,12 @@ export function buildZombieModel(typeDef, zombieId, pool) {
   const s = pool.sharedMats;
 
   const isRunner = typeDef.id === 'runner';
-  const shirtMat = m.shirtVariants
-    ? m.shirtVariants[zombieId % m.shirtVariants.length]
-    : m.shirt;
+  let shirtMat = m.shirt;
+  if (m.shirtVariants && m.shirtVariants.length > 0) {
+    const idx = (pool.variantCounter || 0) % m.shirtVariants.length;
+    pool.variantCounter = (pool.variantCounter || 0) + 1;
+    shirtMat = m.shirtVariants[idx] || m.shirt;
+  }
 
   const root = new THREE.Group();
   root.scale.setScalar(typeDef.scale);
