@@ -86,6 +86,12 @@ export function createHud({
   const crosshairEl = document.getElementById('crosshair');
   const scopeEl = document.getElementById('sniper-scope');
   const interactEl = document.getElementById('interact-prompt');
+  const repairWidgetEl = document.getElementById('repair-widget');
+  const repairRingFillEl = document.getElementById('repair-ring-fill');
+  const repairPctEl = document.getElementById('repair-pct');
+  const repairLabelEl = document.getElementById('repair-label');
+  const repairBarFillEl = document.getElementById('repair-bar-fill');
+  const repairSubEl = document.getElementById('repair-sub');
   const overlayEl = document.getElementById('pause-overlay');
   const startBtn = document.getElementById('start-btn');
   const restartBtn = document.getElementById('restart-btn');
@@ -507,6 +513,34 @@ export function createHud({
       interactEl.classList.remove('is-hidden');
     } else {
       interactEl.classList.add('is-hidden');
+    }
+
+    const rep = gameState.ui?.repairState;
+    if (repairWidgetEl) {
+      if (rep && gameState.isLocked) {
+        const clampedPct = Math.max(0, Math.min(100, rep.pct));
+        const circumference = 113.1;
+        repairWidgetEl.classList.remove('is-hidden');
+        repairWidgetEl.classList.toggle('is-active', Boolean(rep.isHolding));
+        if (repairRingFillEl) {
+          repairRingFillEl.style.strokeDashoffset = (
+            circumference * (1 - clampedPct / 100)
+          ).toFixed(2);
+        }
+        if (repairPctEl) repairPctEl.textContent = `${clampedPct}%`;
+        if (repairLabelEl) repairLabelEl.textContent = rep.label;
+        if (repairBarFillEl) repairBarFillEl.style.width = `${clampedPct}%`;
+        if (repairSubEl) {
+          repairSubEl.textContent = rep.isHolding
+            ? rep.kind === 'hatch'
+              ? 'Takviye ediliyor... (+35 HP/sn)'
+              : 'Tamir ediliyor... (+35 HP/sn)'
+            : `${rep.hp} / ${rep.maxHp} Dayanıklılık`;
+        }
+      } else {
+        repairWidgetEl.classList.add('is-hidden');
+        repairWidgetEl.classList.remove('is-active');
+      }
     }
 
     if (flashlightEl) {

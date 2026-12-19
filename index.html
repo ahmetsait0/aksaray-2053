@@ -231,6 +231,23 @@
 
       <div id="interact-prompt" class="is-hidden" aria-live="polite"></div>
 
+      <div id="repair-widget" class="is-hidden" aria-live="polite">
+        <div class="repair-ring-wrap">
+          <svg class="repair-ring" viewBox="0 0 44 44" aria-hidden="true">
+            <circle class="repair-ring-track" cx="22" cy="22" r="18" />
+            <circle id="repair-ring-fill" class="repair-ring-fill" cx="22" cy="22" r="18" />
+          </svg>
+          <span id="repair-pct" class="repair-pct">100%</span>
+        </div>
+        <div class="repair-meta">
+          <div id="repair-label" class="repair-label">Barikat</div>
+          <div class="repair-bar-track">
+            <div id="repair-bar-fill" class="repair-bar-fill"></div>
+          </div>
+          <div id="repair-sub" class="repair-sub">[F] Basılı tutarak tamir et</div>
+        </div>
+      </div>
+
       <aside id="hud-controls" class="hud-panel" aria-label="Kontrol Rehberi">
         <div class="hud-header">
           <span class="hud-tag">KONTROLLER</span>

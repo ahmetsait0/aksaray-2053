@@ -101,11 +101,15 @@ const NODES = {
   side_sw_s_mid: { x: -54, y: 0, z: 13.5, layer: 'upper' },
   side_sw_s_outer: { x: -86, y: 0, z: 13.5, layer: 'upper' },
 
-  // 7. Karakol Kapıları & Zemin Kat
+  // 7. Karakol Kapıları, Mazgal Pencereleri & Zemin Kat
   k_door_w_out: { x: -7.2, y: 0.22, z: 0, layer: 'karakol' },
   k_door_w_in: { x: -3.2, y: 0.22, z: 0, layer: 'karakol' },
   k_door_n_out: { x: 0.6, y: 0.22, z: -7.2, layer: 'karakol' },
   k_door_n_in: { x: 0.6, y: 0.22, z: -3.2, layer: 'karakol' },
+  k_win_e_out: { x: 6.2, y: 0.22, z: -1.75, layer: 'karakol' },
+  k_win_e_in: { x: 3.8, y: 0.22, z: -3.45, layer: 'karakol' },
+  k_win_s_out: { x: 1.85, y: 0.22, z: 6.2, layer: 'karakol' },
+  k_win_s_in: { x: 1.85, y: 0.22, z: 3.8, layer: 'karakol' },
   k_center: { x: 0.6, y: 0.22, z: 0.4, layer: 'karakol' },
   k_shaft_near: { x: -2.3, y: 0.22, z: -1.6, layer: 'karakol' },
   shaft_top: { x: -2.3, y: 0.22, z: -3.5, layer: 'karakol' },
@@ -200,13 +204,20 @@ const EDGE_DEFS = [
   ['side_sw_s_near', 'ring_sw'],
   ['side_sw_s_near', 'ring_w'],
 
-  // Karakol Kapıları, Zemin Kat & Çatı Merdiveni
+  // Karakol Kapıları, Mazgal Pencereleri, Zemin Kat & Çatı Merdiveni
   ['ring_w', 'k_door_w_out'],
-  ['k_door_w_out', 'k_door_w_in'],
+  { from: 'k_door_w_out', to: 'k_door_w_in', barricadeId: 'door_west' },
   ['k_door_w_in', 'k_center'],
   ['ring_n', 'k_door_n_out'],
-  ['k_door_n_out', 'k_door_n_in'],
+  { from: 'k_door_n_out', to: 'k_door_n_in', barricadeId: 'door_north' },
   ['k_door_n_in', 'k_center'],
+  ['ring_e', 'k_win_e_out'],
+  { from: 'k_win_e_out', to: 'k_win_e_in', barricadeId: 'window_east' },
+  ['k_win_e_in', 'k_door_n_in'],
+  ['ring_s', 'k_win_s_out'],
+  ['ring_se', 'k_win_s_out'],
+  { from: 'k_win_s_out', to: 'k_win_s_in', barricadeId: 'window_south' },
+  ['k_win_s_in', 'k_stair_entry'],
   ['k_center', 'k_shaft_near'],
   ['k_center', 'k_stair_entry'],
   ['k_stair_entry', 'k_stair_bot'],
@@ -272,32 +283,35 @@ export function createNavigation(scene) {
     const to = Array.isArray(def) ? def[1] : def.to;
     const requiresHatchOpen = Array.isArray(def) ? false : Boolean(def.requiresHatchOpen);
     const isShaft = Array.isArray(def) ? false : Boolean(def.isShaft);
+    const barricadeId = Array.isArray(def) ? null : def.barricadeId || null;
 
     const a = NODES[from];
     const b = NODES[to];
     if (!a || !b) continue;
     const cost = nodeDist(a, b) + (isShaft ? 1.5 : 0);
 
-    adjacency[from].push({ to, cost, requiresHatchOpen, isShaft });
-    adjacency[to].push({ to: from, cost, requiresHatchOpen, isShaft });
+    adjacency[from].push({ to, cost, requiresHatchOpen, isShaft, barricadeId });
+    adjacency[to].push({ to: from, cost, requiresHatchOpen, isShaft, barricadeId });
     staticLines.push({ from: a, to: b, isShaft });
   }
 
   const UPPER_ALLOWED_EXTRA = new Set([
     'k_door_w_out',
     'k_door_n_out',
+    'k_win_e_out',
+    'k_win_s_out',
     'ramp_sw_top_n',
     'ramp_sw_top_s',
     'ramp_ne_top_n',
     'ramp_ne_top_s',
   ]);
 
-  function findNearestNode(pos, { hatchOpen = false } = {}) {
+  function findNearestNode(pos, { hatchOpen = false, allowHatchBreach = false } = {}) {
     let bestId = null;
     let bestDist = Infinity;
 
     const inShaft =
-      hatchOpen &&
+      (hatchOpen || allowHatchBreach) &&
       pos.x >= -3.4 &&
       pos.x <= -1.2 &&
       pos.z >= -4.6 &&
@@ -306,7 +320,7 @@ export function createNavigation(scene) {
       pos.y < -0.15;
 
     if (inShaft) {
-      return pos.y < -2.6 ? 'shaft_bot' : 'shaft_top';
+      return hatchOpen && pos.y >= -2.6 ? 'shaft_top' : 'shaft_bot';
     }
 
     const inUnderpass = pos.y < -0.35;
@@ -353,8 +367,13 @@ export function createNavigation(scene) {
     return bestId;
   }
 
-  function findPath(startPos, goalPos, hatchOpen = false) {
-    const startId = findNearestNode(startPos, { hatchOpen });
+  function findPath(
+    startPos,
+    goalPos,
+    hatchOpen = false,
+    { allowHatchBreach = false, barricades = null } = {}
+  ) {
+    const startId = findNearestNode(startPos, { hatchOpen, allowHatchBreach });
     const goalId = findNearestNode(goalPos, { hatchOpen });
     if (!startId || !goalId) return [];
     if (startId === goalId) return [goalId];
@@ -387,8 +406,18 @@ export function createNavigation(scene) {
 
       openSet.delete(current);
       for (const edge of adjacency[current]) {
-        if (edge.requiresHatchOpen && !hatchOpen) continue;
-        const tentativeG = (gScore[current] ?? Infinity) + edge.cost;
+        if (edge.requiresHatchOpen && !hatchOpen && !allowHatchBreach) continue;
+        let extraCost = 0;
+        if (edge.requiresHatchOpen && !hatchOpen && allowHatchBreach) {
+          extraCost += 4.0;
+        }
+        if (edge.barricadeId && barricades) {
+          const bst = barricades[edge.barricadeId];
+          if (bst && bst.hp > 0) {
+            extraCost += bst.kind === 'window' ? 4.5 : 3.0;
+          }
+        }
+        const tentativeG = (gScore[current] ?? Infinity) + edge.cost + extraCost;
         if (tentativeG < (gScore[edge.to] ?? Infinity)) {
           cameFrom[edge.to] = current;
           gScore[edge.to] = tentativeG;

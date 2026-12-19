@@ -293,3 +293,148 @@ export function playImpactSynth(bus) {
     wetAmount: 0.32,
   });
 }
+
+export function playBarricadeHitSynth(bus) {
+  const t = bus.ctx.currentTime;
+  // Ahşap tok darbe
+  bus.tone(t, {
+    type: 'triangle',
+    freqStart: 155,
+    freqEnd: 52,
+    duration: 0.11,
+    gainPeak: 0.36,
+    wetAmount: 0.22,
+  });
+  // Ahşap çatlama / kıymık sesi
+  bus.noiseBurst(t, {
+    buffer: bus.crackNoise,
+    duration: 0.09,
+    filterType: 'bandpass',
+    freqStart: 1350 + Math.random() * 350,
+    freqEnd: 420,
+    q: 2.1,
+    attack: 0.002,
+    gainPeak: 0.32,
+    wetAmount: 0.25,
+  });
+}
+
+export function playBarricadeBreakSynth(bus) {
+  const t = bus.ctx.currentTime;
+  // Şiddetli ahşap kırılma
+  bus.tone(t, {
+    type: 'sawtooth',
+    freqStart: 140,
+    freqEnd: 38,
+    duration: 0.24,
+    gainPeak: 0.38,
+    wetAmount: 0.35,
+  });
+  bus.noiseBurst(t, {
+    buffer: bus.crackNoise,
+    duration: 0.19,
+    filterType: 'bandpass',
+    freqStart: 1800,
+    freqEnd: 320,
+    q: 1.4,
+    attack: 0.001,
+    gainPeak: 0.48,
+    wetAmount: 0.35,
+  });
+  // İkinci kırık parça ve metal şıngırtı
+  bus.noiseBurst(t + 0.08, {
+    buffer: bus.whiteNoise,
+    duration: 0.16,
+    filterType: 'highpass',
+    freqStart: 2200,
+    freqEnd: 900,
+    gainPeak: 0.22,
+    wetAmount: 0.42,
+  });
+  bus.tone(t + 0.06, {
+    type: 'square',
+    freqStart: 780,
+    freqEnd: 410,
+    duration: 0.09,
+    gainPeak: 0.11,
+    wetAmount: 0.38,
+  });
+}
+
+export function playHatchBangSynth(bus) {
+  const t = bus.ctx.currentTime;
+  // Alttan gelen tok, derin yankılı metal gümleme
+  bus.tone(t, {
+    type: 'sine',
+    freqStart: 112,
+    freqEnd: 34,
+    duration: 0.32,
+    attack: 0.002,
+    gainPeak: 0.56,
+    wetAmount: 0.55,
+  });
+  bus.tone(t, {
+    type: 'triangle',
+    freqStart: 260,
+    freqEnd: 95,
+    duration: 0.18,
+    attack: 0.001,
+    gainPeak: 0.28,
+    wetAmount: 0.48,
+  });
+  bus.noiseBurst(t, {
+    buffer: bus.pinkNoise,
+    duration: 0.14,
+    filterType: 'bandpass',
+    freqStart: 640,
+    freqEnd: 210,
+    q: 2.6,
+    attack: 0.002,
+    gainPeak: 0.32,
+    wetAmount: 0.52,
+  });
+}
+
+export function playRepairHammerSynth(bus, isMetal = false) {
+  const t = bus.ctx.currentTime;
+  if (isMetal) {
+    // Metal cıvata / kaynak takviye tınısı
+    bus.tone(t, {
+      type: 'triangle',
+      freqStart: 1180 + Math.random() * 140,
+      freqEnd: 560,
+      duration: 0.075,
+      gainPeak: 0.2,
+      wetAmount: 0.22,
+    });
+    bus.noiseBurst(t, {
+      buffer: bus.whiteNoise,
+      duration: 0.06,
+      filterType: 'highpass',
+      freqStart: 2600,
+      freqEnd: 1200,
+      gainPeak: 0.18,
+      wetAmount: 0.24,
+    });
+  } else {
+    // Ahşap çivi / kalas çakma darbesi
+    bus.tone(t, {
+      type: 'triangle',
+      freqStart: 290 + Math.random() * 40,
+      freqEnd: 105,
+      duration: 0.065,
+      gainPeak: 0.28,
+      wetAmount: 0.16,
+    });
+    bus.noiseBurst(t, {
+      buffer: bus.crackNoise,
+      duration: 0.045,
+      filterType: 'bandpass',
+      freqStart: 1850,
+      freqEnd: 740,
+      q: 2.4,
+      gainPeak: 0.2,
+      wetAmount: 0.18,
+    });
+  }
+}

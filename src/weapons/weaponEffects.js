@@ -300,6 +300,98 @@ export function createWeaponEffects(scene, world = null) {
     }
   }
 
+  function spawnWoodSplinters(point, normal) {
+    const safeNormal = normal.clone().normalize();
+    const pos = point.clone().addScaledVector(safeNormal, 0.06);
+
+    for (let i = 0; i < 10; i += 1) {
+      const vel = safeNormal
+        .clone()
+        .multiplyScalar(1.8 + Math.random() * 2.6)
+        .add(
+          new THREE.Vector3(
+            (Math.random() - 0.5) * 3.8,
+            1.1 + Math.random() * 2.4,
+            (Math.random() - 0.5) * 3.8
+          )
+        );
+      const colors = [0x8c5a32, 0xb5834a, 0x5c3a1f, 0xc49a64];
+      spawnParticle({
+        pos,
+        vel,
+        color: colors[i % colors.length],
+        gravity: 11.2,
+        baseScale: 1.05 + Math.random() * 0.55,
+        maxAge: 0.34 + Math.random() * 0.18,
+      });
+    }
+    for (let i = 0; i < 3; i += 1) {
+      const vel = safeNormal
+        .clone()
+        .multiplyScalar(0.55 + Math.random() * 0.45)
+        .add(
+          new THREE.Vector3(
+            (Math.random() - 0.5) * 1.1,
+            0.4 + Math.random() * 0.55,
+            (Math.random() - 0.5) * 1.1
+          )
+        );
+      spawnParticle({
+        pos,
+        vel,
+        color: 0xa69882,
+        gravity: -0.35,
+        baseScale: 2.3,
+        growRate: 2.0,
+        baseOpacity: 0.38,
+        maxAge: 0.4,
+      });
+    }
+  }
+
+  function spawnRepairSparks(point, normal, isMetal = false) {
+    const safeNormal = normal.clone().normalize();
+    const pos = point.clone().addScaledVector(safeNormal, 0.05);
+
+    const sparkCount = isMetal ? 9 : 6;
+    for (let i = 0; i < sparkCount; i += 1) {
+      const vel = safeNormal
+        .clone()
+        .multiplyScalar(2.0 + Math.random() * 2.6)
+        .add(
+          new THREE.Vector3(
+            (Math.random() - 0.5) * 3.2,
+            1.2 + Math.random() * 2.1,
+            (Math.random() - 0.5) * 3.2
+          )
+        );
+      spawnParticle({
+        pos,
+        vel,
+        color: isMetal
+          ? i % 2 === 0
+            ? 0xffb83d
+            : 0xfff5c0
+          : i % 2 === 0
+            ? 0xffd06e
+            : 0xb88b55,
+        gravity: isMetal ? 11.8 : 9.6,
+        baseScale: isMetal ? 0.85 : 0.92,
+        maxAge: 0.24 + Math.random() * 0.14,
+      });
+    }
+    spawnParticle({
+      pos,
+      vel: safeNormal.clone().multiplyScalar(0.5).add(new THREE.Vector3(0, 0.5, 0)),
+      color: isMetal ? 0xc2c8ce : 0xb39f84,
+      gravity: -0.45,
+      baseScale: 2.0,
+      growRate: 2.2,
+      baseOpacity: 0.32,
+      maxAge: 0.36,
+    });
+  }
+
   function spawnMuzzleSmoke(origin, forward) {
     for (let i = 0; i < 2; i += 1) {
       const vel = forward
@@ -460,6 +552,8 @@ export function createWeaponEffects(scene, world = null) {
     spawnImpact,
     spawnBloodImpact,
     spawnArmorSpark,
+    spawnWoodSplinters,
+    spawnRepairSparks,
     spawnMuzzleSmoke,
     spawnShell,
     clear,

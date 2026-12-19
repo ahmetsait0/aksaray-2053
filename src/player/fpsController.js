@@ -33,10 +33,14 @@ export function createFpsController({
   world,
   onLockChange,
   onInteract,
+  onRepairUpdate,
 }) {
   const keys = new Set();
   let ctrlHeld = false;
   let crouchToggled = false;
+  let fKeyDown = false;
+  let fHoldDuration = 0;
+  let fTapHandled = false;
   let shakeIntensity = 0;
   let baseFov = BASE_FOV;
   let fovPunch = 0;
@@ -78,6 +82,10 @@ export function createFpsController({
   function clearInputs() {
     keys.clear();
     ctrlHeld = false;
+    fKeyDown = false;
+    fHoldDuration = 0;
+    fTapHandled = false;
+    gameState.player.isRepairing = false;
   }
 
   function handlePointerLockChange() {
@@ -148,10 +156,22 @@ export function createFpsController({
     }
 
     if (e.code === 'KeyF' && !e.repeat) {
-      if (onInteract) {
-        onInteract();
+      fKeyDown = true;
+      fHoldDuration = 0;
+      const repairCand = world.getRepairCandidate?.(camera, gameState.player.position);
+      if (!repairCand) {
+        fTapHandled = true;
+        if (onInteract) {
+          onInteract();
+        } else {
+          world.interact?.(camera, gameState.player.position);
+        }
+      } else if (repairCand.kind !== 'hatch') {
+        // Barikatlarda kısa basış hiçbir şey yapmaz, sadece basılı tutunca tamir edilir
+        fTapHandled = true;
       } else {
-        world.interact?.(camera, gameState.player.position);
+        // Hasarlı kapalı kapakta kısa basış kapağı açar, 0.22 sn üstü basılı tutma takviye eder
+        fTapHandled = false;
       }
     }
 
@@ -165,6 +185,30 @@ export function createFpsController({
     keys.delete(e.code);
     if (e.code === 'ControlLeft' || e.code === 'ControlRight') {
       ctrlHeld = false;
+    }
+    if (e.code === 'KeyF') {
+      if (fKeyDown && !fTapHandled && fHoldDuration < 0.22) {
+        if (onInteract) {
+          onInteract();
+        } else {
+          world.interact?.(camera, gameState.player.position);
+        }
+      }
+      fKeyDown = false;
+      fHoldDuration = 0;
+      fTapHandled = false;
+      gameState.player.isRepairing = false;
+    }
+  }
+
+  function handleMouseDown(e) {
+    if (gameState.phase !== 'playing' || !gameState.isLocked) return;
+    // Tamir sırasında sol tıka basılırsa anında tamiri bırakıp ateş edilebilsin
+    if (e.button === 0 && (fKeyDown || gameState.player.isRepairing)) {
+      fKeyDown = false;
+      fHoldDuration = 0;
+      fTapHandled = true;
+      gameState.player.isRepairing = false;
     }
   }
 
@@ -323,10 +367,22 @@ export function createFpsController({
       crouchToggled = false;
     }
 
+    if (fKeyDown) {
+      fHoldDuration += dt;
+      if (fHoldDuration >= 0.22) {
+        fTapHandled = true;
+      }
+    }
+    onRepairUpdate?.(dt, {
+      fHeld: gameState.isLocked && fKeyDown,
+      holdTime: fHoldDuration,
+    });
+
     const wantsCrouch = ctrlHeld || crouchToggled;
     const isCrouching = wantsCrouch || !canStand;
     const isAiming = Boolean(p.weapon?.isAiming);
-    const isSprinting = shiftHeld && !isCrouching && !isAiming && inputLen > 0;
+    const isRepairing = Boolean(p.isRepairing);
+    const isSprinting = shiftHeld && !isCrouching && !isAiming && !isRepairing && inputLen > 0;
 
     p.isCrouching = isCrouching;
     p.isSprinting = isSprinting;
@@ -444,7 +500,8 @@ export function createFpsController({
             : WALK_SPEED) *
         weaponMult *
         backMoveMult;
-      const targetSpeed = isAiming ? baseSpeed * 0.7 : baseSpeed;
+      const targetSpeed =
+        (isAiming ? baseSpeed * 0.7 : baseSpeed) * (p.isRepairing ? 0.55 : 1.0);
 
       const sinYaw = Math.sin(p.yaw);
       const cosYaw = Math.cos(p.yaw);
@@ -476,6 +533,7 @@ export function createFpsController({
   document.addEventListener('pointerlockchange', handlePointerLockChange);
   document.addEventListener('pointerlockerror', handlePointerLockError);
   document.addEventListener('mousemove', handleMouseMove);
+  document.addEventListener('mousedown', handleMouseDown);
   window.addEventListener('keydown', handleKeyDown);
   window.addEventListener('keyup', handleKeyUp);
   window.addEventListener('blur', clearInputs);
@@ -486,6 +544,7 @@ export function createFpsController({
     document.removeEventListener('pointerlockchange', handlePointerLockChange);
     document.removeEventListener('pointerlockerror', handlePointerLockError);
     document.removeEventListener('mousemove', handleMouseMove);
+    document.removeEventListener('mousedown', handleMouseDown);
     window.removeEventListener('keydown', handleKeyDown);
     window.removeEventListener('keyup', handleKeyUp);
     window.removeEventListener('blur', clearInputs);

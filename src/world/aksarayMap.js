@@ -15,6 +15,7 @@ import { buildKarakol } from './karakol.js';
 import { buildOutpostDetails } from './outpost.js';
 import { buildEnvironmentProps } from './props.js';
 import { buildSecretHatch, SHAFT_BOUNDS } from './secretHatch.js';
+import { buildBarricades } from './barricades.js';
 import { buildSupplyStations } from './supplyStations.js';
 import { buildBoundaries, MAP_BOUNDS } from './boundaries.js';
 import { batchStaticGroup } from './staticBatcher.js';
@@ -59,6 +60,7 @@ export function createAksarayMap(scene, gameState, { maxAnisotropy = 8 } = {}) {
   const outpost = buildOutpostDetails(scene, materials, maxAnisotropy);
   const props = buildEnvironmentProps(scene, materials, colliders, maxAnisotropy);
   const secretHatch = buildSecretHatch(scene, materials, colliders, gameState);
+  const barricades = buildBarricades(scene, materials, gameState, { maxAnisotropy });
   const supplyStations = buildSupplyStations(scene, materials, colliders, gameState);
   buildBoundaries(scene, materials, colliders);
 
@@ -83,14 +85,36 @@ export function createAksarayMap(scene, gameState, { maxAnisotropy = 8 } = {}) {
     outpost.update(dt);
     props.update(dt);
     secretHatch.update(dt);
+    barricades.update(dt);
     supplyStations.update(dt);
   }
 
+  function getRepairCandidate(camera, playerPos) {
+    // İkmal sandığı öncelikli olsun
+    if (supplyStations.getInteractPrompt(camera, playerPos)) {
+      return null;
+    }
+    const barricadeTarget = barricades.findLookedTarget(camera, playerPos);
+    if (barricadeTarget) {
+      return barricadeTarget;
+    }
+    const hatchTarget = secretHatch.getLookTarget(camera, playerPos);
+    if (hatchTarget && hatchTarget.canRepair) {
+      return hatchTarget;
+    }
+    return null;
+  }
+
   function getInteractPrompt(camera, playerPos) {
-    return (
-      supplyStations.getInteractPrompt(camera, playerPos) ||
-      secretHatch.getInteractPrompt(camera, playerPos)
-    );
+    const supplyPrompt = supplyStations.getInteractPrompt(camera, playerPos);
+    if (supplyPrompt) return supplyPrompt;
+
+    const barricadeTarget = barricades.findLookedTarget(camera, playerPos);
+    if (barricadeTarget) {
+      return `[F] BASILI TUT — Barikatı Tamir Et (%${barricadeTarget.pct})`;
+    }
+
+    return secretHatch.getInteractPrompt(camera, playerPos);
   }
 
   function interact(camera, playerPos, handlers) {
@@ -102,6 +126,8 @@ export function createAksarayMap(scene, gameState, { maxAnisotropy = 8 } = {}) {
 
   function resetWorld() {
     gameState.world.hatchOpen = false;
+    secretHatch.reset();
+    barricades.reset();
     supplyStations.resetForWave();
   }
 
@@ -110,10 +136,13 @@ export function createAksarayMap(scene, gameState, { maxAnisotropy = 8 } = {}) {
     bounds: MAP_BOUNDS,
     groundHeightAt,
     update,
+    getRepairCandidate,
     getInteractPrompt,
     interact,
     resetSupplyStations: supplyStations.resetForWave,
     resetWorld,
+    barricades,
+    secretHatch,
     ladder: secretHatch.ladderVolume,
     isHatchOpen: () => gameState.world.hatchOpen,
   };

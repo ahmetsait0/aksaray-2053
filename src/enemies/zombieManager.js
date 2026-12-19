@@ -42,6 +42,10 @@ export function createZombieManager({
   onZombieDeathDrop,
   onTunnelBreach,
   onArmoredSpawn,
+  onBarricadeHit,
+  onBarricadeBreak,
+  onHatchHit,
+  onHatchBreach,
 }) {
   const pool = createZombieAssetPool();
   const recycledModels = { walker: [], runner: [], armored: [] };
@@ -154,6 +158,9 @@ export function createZombieManager({
       attackAnimTimer: 0,
       attackWindupTimer: 0,
       attackWindupActive: false,
+      attackTargetType: 'player', // 'player' | 'barricade' | 'hatch'
+      attackBarricadeId: null,
+      vault: null, // { start, mid, end, elapsed, duration }
       path: [],
       pathIndex: 0,
       repathTimer: Math.random() * 0.25,
@@ -303,6 +310,8 @@ export function createZombieManager({
       z.attackWindupActive = false;
       z.attackWindupTimer = 0;
       z.attackAnimTimer = 0;
+      z.attackTargetType = 'player';
+      z.attackBarricadeId = null;
       z.attackTimer = Math.max(z.attackTimer, 0.45);
     }
 
@@ -330,6 +339,9 @@ export function createZombieManager({
     let killed = false;
     if (z.hp <= 0) {
       killed = true;
+      z.vault = null;
+      z.attackTargetType = 'player';
+      z.attackBarricadeId = null;
       zombies.delete(zombieId);
       setFlashState(z, false);
 
@@ -412,20 +424,15 @@ export function createZombieManager({
     return { hitCount, killCount };
   }
 
-  function resolveHorizontalCollision(z, dx, dz) {
-    const r = z.type.radius;
-    const spanBottom = z.pos.y + 0.16;
-    const spanTop = z.pos.y + 1.68;
-
-    z.pos.x += dx;
-    for (const c of world.colliders) {
-      if (spanTop <= c.minY || spanBottom >= c.maxY) continue;
-      if (
-        z.pos.x + r > c.minX &&
-        z.pos.x - r < c.maxX &&
-        z.pos.z + r > c.minZ &&
-        z.pos.z - r < c.maxZ
-      ) {
+  function resolveColliderAxis(z, c, dx, dz, axis, r, spanBottom, spanTop) {
+    if (spanTop <= c.minY || spanBottom >= c.maxY) return;
+    if (
+      z.pos.x + r > c.minX &&
+      z.pos.x - r < c.maxX &&
+      z.pos.z + r > c.minZ &&
+      z.pos.z - r < c.maxZ
+    ) {
+      if (axis === 'x') {
         if (dx > 0.0001) {
           z.pos.x = c.minX - r;
         } else if (dx < -0.0001) {
@@ -435,18 +442,7 @@ export function createZombieManager({
           const toRight = Math.abs(z.pos.x - (c.maxX + r));
           z.pos.x = toLeft < toRight ? c.minX - r : c.maxX + r;
         }
-      }
-    }
-
-    z.pos.z += dz;
-    for (const c of world.colliders) {
-      if (spanTop <= c.minY || spanBottom >= c.maxY) continue;
-      if (
-        z.pos.x + r > c.minX &&
-        z.pos.x - r < c.maxX &&
-        z.pos.z + r > c.minZ &&
-        z.pos.z - r < c.maxZ
-      ) {
+      } else {
         if (dz > 0.0001) {
           z.pos.z = c.minZ - r;
         } else if (dz < -0.0001) {
@@ -457,6 +453,29 @@ export function createZombieManager({
           z.pos.z = toBack < toFront ? c.minZ - r : c.maxZ + r;
         }
       }
+    }
+  }
+
+  function resolveHorizontalCollision(z, dx, dz) {
+    const r = z.type.radius;
+    const spanBottom = z.pos.y + 0.16;
+    const spanTop = z.pos.y + 1.68;
+    const doorColliders = world.barricades?.getZombieDoorColliders?.() || [];
+
+    z.pos.x += dx;
+    for (const c of world.colliders) {
+      resolveColliderAxis(z, c, dx, dz, 'x', r, spanBottom, spanTop);
+    }
+    for (const c of doorColliders) {
+      resolveColliderAxis(z, c, dx, dz, 'x', r, spanBottom, spanTop);
+    }
+
+    z.pos.z += dz;
+    for (const c of world.colliders) {
+      resolveColliderAxis(z, c, dx, dz, 'z', r, spanBottom, spanTop);
+    }
+    for (const c of doorColliders) {
+      resolveColliderAxis(z, c, dx, dz, 'z', r, spanBottom, spanTop);
     }
 
     const b = world.bounds;
@@ -471,25 +490,28 @@ export function createZombieManager({
     const maxX = Math.max(ax, bx) + radius;
     const minZ = Math.min(az, bz) - radius;
     const maxZ = Math.max(az, bz) + radius;
+    const doorColliders = world.barricades?.getZombieDoorColliders?.() || [];
 
-    for (const c of world.colliders) {
-      if (spanTop <= c.minY || spanBottom >= c.maxY) continue;
-      if (maxX <= c.minX || minX >= c.maxX || maxZ <= c.minZ || minZ >= c.maxZ) continue;
-      // 4 ara örnek nokta kontrolü
-      for (const t of [0.2, 0.4, 0.6, 0.8]) {
-        const sx = ax + (bx - ax) * t;
-        const sz = az + (bz - az) * t;
-        if (
-          sx + radius > c.minX &&
-          sx - radius < c.maxX &&
-          sz + radius > c.minZ &&
-          sz - radius < c.maxZ
-        ) {
-          return false;
+    const checkList = (collList) => {
+      for (const c of collList) {
+        if (spanTop <= c.minY || spanBottom >= c.maxY) continue;
+        if (maxX <= c.minX || minX >= c.maxX || maxZ <= c.minZ || minZ >= c.maxZ) continue;
+        for (const t of [0.2, 0.4, 0.6, 0.8]) {
+          const sx = ax + (bx - ax) * t;
+          const sz = az + (bz - az) * t;
+          if (
+            sx + radius > c.minX &&
+            sx - radius < c.maxX &&
+            sz + radius > c.minZ &&
+            sz - radius < c.maxZ
+          ) {
+            return false;
+          }
         }
       }
-    }
-    return true;
+      return true;
+    };
+    return checkList(world.colliders) && checkList(doorColliders);
   }
 
   function applyPlayerMeleeDamage(amount, sourcePos = null) {
@@ -509,6 +531,10 @@ export function createZombieManager({
     'k_door_w_in',
     'k_door_n_out',
     'k_door_n_in',
+    'k_win_e_out',
+    'k_win_e_in',
+    'k_win_s_out',
+    'k_win_s_in',
     't_service',
     'shaft_bot',
     'shaft_top',
@@ -516,8 +542,20 @@ export function createZombieManager({
     'k_stair_bot',
   ]);
 
+  const EDGE_BARRICADE_MAP = {
+    'k_door_w_out>k_door_w_in': 'door_west',
+    'k_door_n_out>k_door_n_in': 'door_north',
+    'k_win_e_out>k_win_e_in': 'window_east',
+    'k_win_s_out>k_win_s_in': 'window_south',
+  };
+
   function updatePathForZombie(z, pPos, hatchOpen) {
-    const path = navigation.findPath(z.pos, pPos, hatchOpen);
+    const waveNum = gameState.wave?.number ?? 1;
+    const allowHatchBreach = !hatchOpen && waveNum >= 2 && z.pos.y < -1.2 && pPos.y >= -0.5;
+    const path = navigation.findPath(z.pos, pPos, hatchOpen, {
+      allowHatchBreach,
+      barricades: gameState.barricades,
+    });
     z.path = path;
     z.pathIndex = 0;
 
@@ -646,14 +684,54 @@ export function createZombieManager({
         let moveVx = 0;
         let moveVz = 0;
         let climbActive = false;
+        let attackingStructure = false;
+        let hatchBangingActive = false;
+        let structureLookTarget = null;
+        const waveNum = gameState.wave?.number ?? 1;
+        const edgeBarricadeId =
+          prevNodeId && targetNodeId
+            ? EDGE_BARRICADE_MAP[`${prevNodeId}>${targetNodeId}`] || null
+            : null;
+        const edgeBarricade = edgeBarricadeId
+          ? world.barricades?.getById?.(edgeBarricadeId) || null
+          : null;
+        const edgeBarricadeBlocked =
+          Boolean(edgeBarricadeId) &&
+          Boolean(world.barricades?.isBlockedForZombie?.(edgeBarricadeId));
 
-        if (isShaftClimb && targetNode) {
-          if (!hatchOpen) {
-            // Kapak kapandıysa şaftı bırak ve rampalara yönel
+        // Kırık pencereden içeri atlama (Vault) animasyonu
+        if (z.vault) {
+          z.vault.elapsed += dt;
+          const vt = Math.min(1, z.vault.elapsed / z.vault.duration);
+          const oneMinus = 1 - vt;
+          z.pos.x =
+            oneMinus * oneMinus * z.vault.start.x +
+            2 * oneMinus * vt * z.vault.mid.x +
+            vt * vt * z.vault.end.x;
+          z.pos.y =
+            oneMinus * oneMinus * z.vault.start.y +
+            2 * oneMinus * vt * z.vault.mid.y +
+            vt * vt * z.vault.end.y;
+          z.pos.z =
+            oneMinus * oneMinus * z.vault.start.z +
+            2 * oneMinus * vt * z.vault.mid.z +
+            vt * vt * z.vault.end.z;
+          climbActive = true;
+          structureLookTarget = z.vault.end;
+          if (vt >= 1) {
+            z.pos.copy(z.vault.end);
+            z.vault = null;
+            z.pathIndex = Math.min(z.pathIndex + 1, z.path.length - 1);
+            updatePathForZombie(z, pPos, hatchOpen);
+          }
+        } else if (isShaftClimb && targetNode) {
+          const canForceClosedHatch = !hatchOpen && waveNum >= 2 && targetNodeId === 'shaft_top';
+          if (!hatchOpen && !canForceClosedHatch) {
+            // 1. dalgada kapak kapalıysa şaftı bırak ve rampalara yönel
             if (z.pos.y < -0.5) z.pos.y = -5.5;
             updatePathForZombie(z, pPos, false);
           } else {
-            if (targetNodeId === 'shaft_top') {
+            if (hatchOpen && targetNodeId === 'shaft_top') {
               onTunnelBreach?.();
             }
             climbActive = true;
@@ -662,18 +740,90 @@ export function createZombieManager({
             const dx = cx - z.pos.x;
             const dz = cz - z.pos.z;
             const distShaftXZ = Math.hypot(dx, dz);
+            const targetClimbY = canForceClosedHatch ? -1.75 : targetNode.y;
             if (distShaftXZ > 0.15) {
               z.pos.x += (dx / distShaftXZ) * Math.min(distShaftXZ, z.type.speed * dt);
               z.pos.z += (dz / distShaftXZ) * Math.min(distShaftXZ, z.type.speed * dt);
             } else {
-              const dy = targetNode.y - z.pos.y;
+              const dy = targetClimbY - z.pos.y;
               const climbStep = 2.6 * speedScale * dt;
               if (Math.abs(dy) <= climbStep) {
-                z.pos.y = targetNode.y;
+                z.pos.y = targetClimbY;
               } else {
                 z.pos.y += Math.sign(dy) * climbStep;
               }
             }
+
+            // Kapalı kapağa alttan ulaşınca kapağı zorla yumrukla
+            if (canForceClosedHatch && z.pos.y >= -1.85) {
+              hatchBangingActive = true;
+              attackingStructure = true;
+              if (!z.attackWindupActive && z.attackTimer <= 0 && z.slowTimer <= 0) {
+                z.attackWindupActive = true;
+                z.attackWindupTimer = z.type.attackWindup ?? 0.35;
+                z.attackAnimTimer = 0.55;
+                z.attackTargetType = 'hatch';
+                z.attackBarricadeId = 'hatch';
+              }
+            }
+          }
+        } else if (edgeBarricade && edgeBarricadeBlocked && !inAttackRange) {
+          // Sağlam kapı/pencere barikatına yürü, dur ve saldırı animasyonuyla kır
+          const sideSpread = ((z.aiSlot - 1) * 0.42);
+          const ax =
+            edgeBarricade.attackPos.x +
+            (edgeBarricade.axis === 'x' ? sideSpread : 0);
+          const az =
+            edgeBarricade.attackPos.z +
+            (edgeBarricade.axis === 'z' ? sideSpread : 0);
+          const dx = ax - z.pos.x;
+          const dz = az - z.pos.z;
+          const distToBarricade = Math.hypot(dx, dz);
+          structureLookTarget = edgeBarricade.center;
+
+          if (distToBarricade > 0.42 && !z.attackWindupActive && speedScale > 0) {
+            moveVx = (dx / distToBarricade) * z.type.speed * speedScale;
+            moveVz = (dz / distToBarricade) * z.type.speed * speedScale;
+          } else {
+            attackingStructure = true;
+            if (!z.attackWindupActive && z.attackTimer <= 0 && z.slowTimer <= 0) {
+              z.attackWindupActive = true;
+              z.attackWindupTimer = z.type.attackWindup ?? 0.35;
+              z.attackAnimTimer = 0.55;
+              z.attackTargetType = 'barricade';
+              z.attackBarricadeId = edgeBarricade.id;
+            }
+          }
+        } else if (
+          edgeBarricade &&
+          !edgeBarricadeBlocked &&
+          edgeBarricade.kind === 'window' &&
+          !inAttackRange
+        ) {
+          // Kırılmış pencereden yumuşakça içeri atla
+          const dx = edgeBarricade.attackPos.x - z.pos.x;
+          const dz = edgeBarricade.attackPos.z - z.pos.z;
+          const distToWindow = Math.hypot(dx, dz);
+          if (distToWindow > 0.72 && speedScale > 0) {
+            moveVx = (dx / distToWindow) * z.type.speed * speedScale;
+            moveVz = (dz / distToWindow) * z.type.speed * speedScale;
+          } else {
+            z.vault = {
+              start: z.pos.clone(),
+              mid: new THREE.Vector3(
+                edgeBarricade.center.x,
+                1.52,
+                edgeBarricade.center.z
+              ),
+              end: new THREE.Vector3(
+                edgeBarricade.insidePos.x,
+                edgeBarricade.insidePos.y,
+                edgeBarricade.insidePos.z
+              ),
+              elapsed: 0,
+              duration: 0.55,
+            };
+            climbActive = true;
           }
         } else if (!inAttackRange && !z.attackWindupActive && speedScale > 0) {
           const directChase =
@@ -692,9 +842,21 @@ export function createZombieManager({
           }
         }
 
-        // Bakış yönü: saldırırken oyuncuya, yürürken hareket yönüne dön
-        const lookX = inAttackRange ? toPlayerX : (moveVx !== 0 ? moveVx : toPlayerX);
-        const lookZ = inAttackRange ? toPlayerZ : (moveVz !== 0 ? moveVz : toPlayerZ);
+        // Bakış yönü: barikata/saldırıya/oyuncuya ya da hareket yönüne dön
+        const lookX = structureLookTarget
+          ? structureLookTarget.x - z.pos.x
+          : inAttackRange
+            ? toPlayerX
+            : moveVx !== 0
+              ? moveVx
+              : toPlayerX;
+        const lookZ = structureLookTarget
+          ? structureLookTarget.z - z.pos.z
+          : inAttackRange
+            ? toPlayerZ
+            : moveVz !== 0
+              ? moveVz
+              : toPlayerZ;
         if (Math.hypot(lookX, lookZ) > 0.05) {
           const targetYaw = Math.atan2(lookX, lookZ);
           let diff = targetYaw - z.yaw;
@@ -735,14 +897,46 @@ export function createZombieManager({
           z.pos.y += (targetY - z.pos.y) * Math.min(1, dt * 16);
         }
 
-        // Yakın saldırı (0.35 sn ön hazırlık -> tam anında 2.05m içinde mi kontrolü)
+        // Yakın saldırı: Oyuncu, Barikat veya Gizli Altgeçit Kapağı
         if (z.attackWindupActive) {
           z.attackWindupTimer -= dt;
           if (z.attackWindupTimer <= 0) {
+            const targetType = z.attackTargetType;
+            const bId = z.attackBarricadeId;
             z.attackWindupActive = false;
             z.attackWindupTimer = 0;
+            z.attackTargetType = 'player';
+            z.attackBarricadeId = null;
             z.attackTimer = z.type.attackCooldown;
-            if (distPlayerXZ <= attackHitDist && distPlayerY < 1.9) {
+
+            if (targetType === 'barricade' && bId && world.barricades) {
+              const res = world.barricades.damageBarricade(
+                bId,
+                Math.round(z.type.damage * 0.85)
+              );
+              if (res.damaged) {
+                audio.playBarricadeHit?.();
+                effects.spawnWoodSplinters?.(res.hitPoint, res.hitNormal);
+                onBarricadeHit?.(bId, res.hp);
+                if (res.broken) {
+                  audio.playBarricadeBreak?.();
+                  onBarricadeBreak?.(res.label, bId);
+                }
+              }
+            } else if (targetType === 'hatch' && world.secretHatch) {
+              const res = world.secretHatch.damageHatchLock(
+                Math.round(z.type.damage * 0.85)
+              );
+              if (res.damaged) {
+                audio.playHatchBang?.();
+                effects.spawnRepairSparks?.(res.point, res.normal, true);
+                onHatchHit?.(res.hp);
+                if (res.breachedNow) {
+                  audio.playBarricadeBreak?.();
+                  onHatchBreach?.();
+                }
+              }
+            } else if (distPlayerXZ <= attackHitDist && distPlayerY < 1.9) {
               audio.playZombieAttack();
               applyPlayerMeleeDamage(z.type.damage, z.pos);
             }
@@ -751,10 +945,12 @@ export function createZombieManager({
           z.attackWindupActive = true;
           z.attackWindupTimer = z.type.attackWindup ?? 0.35;
           z.attackAnimTimer = 0.55;
+          z.attackTargetType = 'player';
+          z.attackBarricadeId = null;
         }
 
         // 3 saniyeden fazla takılan zombiyi en yakın geçerli rota düğümüne kurtar
-        if (!inAttackRange && !z.attackWindupActive && z.slowTimer <= 0) {
+        if (!inAttackRange && !attackingStructure && !z.attackWindupActive && !z.vault && z.slowTimer <= 0) {
           if (z.pos.distanceTo(z.stuckAnchor) > 0.45) {
             z.stuckTimer = 0;
             z.stuckAnchor.copy(z.pos);
@@ -799,10 +995,11 @@ export function createZombieManager({
         } else if (z.attackAnimTimer > 0) {
           attackSwing = Math.sin((1 - z.attackAnimTimer / 0.55) * Math.PI) * 1.05;
         }
+        const baseArmX = hatchBangingActive ? -2.45 : climbActive ? -1.85 : -1.28;
         z.model.leftArmPivot.rotation.x =
-          (climbActive ? -1.85 : -1.28) + stride * (climbActive ? 0.5 : 0.22) - attackSwing;
+          baseArmX + stride * (climbActive ? 0.5 : 0.22) - attackSwing;
         z.model.rightArmPivot.rotation.x =
-          (climbActive ? -1.85 : -1.28) - stride * (climbActive ? 0.5 : 0.22) - attackSwing;
+          baseArmX - stride * (climbActive ? 0.5 : 0.22) - attackSwing;
 
         const flinchDecay =
           z.flinchTimer > 0 ? Math.sin((z.flinchTimer / 0.2) * Math.PI * 0.5) : 0;

@@ -254,6 +254,9 @@ export function buildSecretHatch(scene, materials, colliders, gameState) {
   // Animasyon ve etkileşim durumu
   let openAmount = gameState.world.hatchOpen ? 1 : 0;
   let lampPulse = 0;
+  let underAttackTimer = 0;
+  let lidShakeTimer = 0;
+  const basePivotY = 0.25;
 
   const camDir = new THREE.Vector3();
   const toTarget = new THREE.Vector3();
@@ -261,43 +264,76 @@ export function buildSecretHatch(scene, materials, colliders, gameState) {
   const bottomBoxTarget = new THREE.Vector3(cx + 0.52, -4.1, minZ + 0.08);
   const bottomOverheadTarget = new THREE.Vector3(cx, 0.0, cz);
 
-  function getInteractPrompt(camera, playerPos) {
-    camera.getWorldDirection(camDir);
+  function getHatchState() {
+    if (!gameState.barricades) return null;
+    return gameState.barricades.hatch || null;
+  }
 
-    // Üst karakol katından kapağa bakış
+  function syncHatchStage() {
+    const hs = getHatchState();
+    if (!hs) return;
+    const pct = (hs.hp / hs.maxHp) * 100;
+    if (hs.hp <= 0) hs.stage = 0;
+    else if (pct >= 75) hs.stage = 4;
+    else if (pct >= 50) hs.stage = 3;
+    else if (pct >= 25) hs.stage = 2;
+    else hs.stage = 1;
+    hs.breached = hs.hp <= 0;
+  }
+
+  function getLookTarget(camera, playerPos) {
+    camera.getWorldDirection(camDir);
+    let looking = false;
+
     if (playerPos.y >= -0.6) {
       const dist = Math.hypot(playerPos.x - cx, playerPos.z - cz);
       if (dist <= 3.8) {
         toTarget.copy(topTarget).sub(camera.position).normalize();
-        if (camDir.dot(toTarget) > 0.32) {
-          return gameState.world.hatchOpen
-            ? '[F] Bakım Kapağını Kapat'
-            : '[F] Bakım Kapağını Aç';
-        }
+        if (camDir.dot(toTarget) > 0.32) looking = true;
       }
-    }
-
-    // Alt tünel servis nişinden kontrol kutusuna veya kapağa bakış
-    if (playerPos.y <= -3.2) {
+    } else if (playerPos.y <= -3.2) {
       const dist = Math.hypot(playerPos.x - cx, playerPos.z - cz);
       if (dist <= 4.2) {
         toTarget.copy(bottomBoxTarget).sub(camera.position).normalize();
         const dotBox = camDir.dot(toTarget);
         toTarget.copy(bottomOverheadTarget).sub(camera.position).normalize();
         const dotTop = camDir.dot(toTarget);
-        if (Math.max(dotBox, dotTop) > 0.25) {
-          return gameState.world.hatchOpen
-            ? '[F] Bakım Kapağını Kapat'
-            : '[F] Bakım Kapağını Aç';
-        }
+        if (Math.max(dotBox, dotTop) > 0.25) looking = true;
       }
     }
 
-    return null;
+    if (!looking) return null;
+    const hs = getHatchState();
+    const hp = hs ? hs.hp : 150;
+    const maxHp = hs ? hs.maxHp : 150;
+    const isOpen = Boolean(gameState.world.hatchOpen);
+    return {
+      id: 'hatch',
+      label: 'Gizli Altgeçit Kapağı',
+      kind: 'hatch',
+      isOpen,
+      hp,
+      maxHp,
+      pct: Math.round((hp / maxHp) * 100),
+      canRepair: !isOpen && hp < maxHp,
+    };
+  }
+
+  function getInteractPrompt(camera, playerPos) {
+    const target = getLookTarget(camera, playerPos);
+    if (!target) return null;
+
+    if (target.isOpen) {
+      return '[F] Bakım Kapağını Kapat';
+    }
+    if (target.canRepair) {
+      return `[F] BASILI TUT — Kapağı Takviye Et (%${target.pct})  •  [KISA F] Aç`;
+    }
+    return '[F] Bakım Kapağını Aç';
   }
 
   function interact(camera, playerPos) {
-    if (!getInteractPrompt(camera, playerPos)) return false;
+    if (!getLookTarget(camera, playerPos)) return false;
 
     const insideShaft =
       playerPos.x >= minX &&
@@ -311,28 +347,134 @@ export function buildSecretHatch(scene, materials, colliders, gameState) {
       return false; // Şaftın tam ortasındayken kapak üzerine kapanmasın
     }
 
-    gameState.world.hatchOpen = !gameState.world.hatchOpen;
+    const closing = Boolean(gameState.world.hatchOpen);
+    gameState.world.hatchOpen = !closing;
+
+    if (closing) {
+      const hs = getHatchState();
+      if (hs && hs.hp <= 0) {
+        // Zorla kırılmış kapak tekrar kapatıldığında ilk mandal olarak 25 HP alır
+        hs.hp = 25;
+        hs.breached = false;
+        syncHatchStage();
+      }
+    }
     return true;
+  }
+
+  function damageHatchLock(amount) {
+    if (gameState.world.hatchOpen) {
+      return { damaged: false, breachedNow: false };
+    }
+    const hs = getHatchState();
+    if (!hs) return { damaged: false, breachedNow: false };
+
+    const dmg = Math.max(1, Math.round(amount));
+    hs.hp = Math.max(0, hs.hp - dmg);
+    hs.underAttack = true;
+    underAttackTimer = 3.5;
+    lidShakeTimer = 0.25;
+    syncHatchStage();
+
+    let breachedNow = false;
+    if (hs.hp <= 0) {
+      gameState.world.hatchOpen = true;
+      hs.breached = true;
+      breachedNow = true;
+    }
+
+    return {
+      damaged: true,
+      breachedNow,
+      hp: hs.hp,
+      maxHp: hs.maxHp,
+      point: new THREE.Vector3(cx, 0.22, cz),
+      normal: new THREE.Vector3(0, 1, 0),
+    };
+  }
+
+  function repairHatchLock(amount) {
+    if (gameState.world.hatchOpen) return { healed: 0 };
+    const hs = getHatchState();
+    if (!hs || hs.hp >= hs.maxHp) return { healed: 0 };
+
+    const prevHp = hs.hp;
+    const prevStage = hs.stage;
+    hs.hp = Math.min(hs.maxHp, hs.hp + amount);
+    const healed = hs.hp - prevHp;
+    hs.breached = false;
+    underAttackTimer = Math.max(0, underAttackTimer - 0.5);
+    hs.underAttack = underAttackTimer > 0;
+    syncHatchStage();
+
+    return {
+      healed,
+      hp: hs.hp,
+      maxHp: hs.maxHp,
+      stageChanged: hs.stage > prevStage,
+      point: new THREE.Vector3(cx, 0.34, cz),
+      normal: new THREE.Vector3(0, 1, 0),
+    };
   }
 
   function update(dt) {
     const isOpen = Boolean(gameState.world.hatchOpen);
+    const hs = getHatchState();
     const target = isOpen ? 1 : 0;
     openAmount += (target - openAmount) * (1 - Math.exp(-10 * dt));
     hatchPivot.rotation.x = -openAmount * Math.PI * 0.56;
 
-    // Kapalıyken yeşil-güvenli (sabit), açıkken yanıp sönen kırmızı-tehlike
-    lampPulse += dt * (isOpen ? 7.5 : 1.5);
+    // Alttan vurulunca kapak zıplama / sarsıntı efekti
+    if (lidShakeTimer > 0) {
+      lidShakeTimer = Math.max(0, lidShakeTimer - dt);
+      const amp = (lidShakeTimer / 0.25) * 0.065;
+      hatchPivot.position.y = basePivotY + Math.abs(Math.sin(lidShakeTimer * 55)) * amp;
+    } else {
+      hatchPivot.position.y = basePivotY;
+    }
+
+    if (underAttackTimer > 0) {
+      underAttackTimer = Math.max(0, underAttackTimer - dt);
+      if (hs) hs.underAttack = underAttackTimer > 0;
+    }
+
+    // Durum lambası: açık=kırmızı yanıp sön, zorlanıyor=sarı/kırmızı alarm, hasarlı=kehribar, sağlam=yeşil
     if (isOpen) {
+      lampPulse += dt * 7.5;
       const blinkOn = Math.sin(lampPulse) > 0;
       statusLampMat.color.setHex(0xff2b22);
       statusLampMat.emissive.setHex(0xff1e16);
       statusLampMat.emissiveIntensity = blinkOn ? 3.4 : 0.25;
+    } else if (underAttackTimer > 0) {
+      lampPulse += dt * 13.0;
+      const isYellow = Math.sin(lampPulse) > 0;
+      statusLampMat.color.setHex(isYellow ? 0xffcc22 : 0xff2b22);
+      statusLampMat.emissive.setHex(isYellow ? 0xffaa10 : 0xff1810);
+      statusLampMat.emissiveIntensity = 3.5;
+    } else if (hs && hs.hp < hs.maxHp) {
+      lampPulse += dt * 3.0;
+      statusLampMat.color.setHex(0xf5a623);
+      statusLampMat.emissive.setHex(0xd98a10);
+      statusLampMat.emissiveIntensity = 1.9 + 0.5 * Math.sin(lampPulse);
     } else {
+      lampPulse += dt * 1.5;
       statusLampMat.color.setHex(0x3cff7a);
       statusLampMat.emissive.setHex(0x22e060);
       statusLampMat.emissiveIntensity = 2.0 + 0.25 * Math.sin(lampPulse);
     }
+  }
+
+  function reset() {
+    const hs = getHatchState();
+    if (hs) {
+      hs.hp = hs.maxHp;
+      hs.stage = 4;
+      hs.underAttack = false;
+      hs.breached = false;
+    }
+    underAttackTimer = 0;
+    lidShakeTimer = 0;
+    hatchPivot.position.y = basePivotY;
   }
 
   function isInsideOpenShaft(x, z) {
@@ -347,8 +489,12 @@ export function buildSecretHatch(scene, materials, colliders, gameState) {
 
   return {
     update,
+    reset,
+    getLookTarget,
     getInteractPrompt,
     interact,
+    damageHatchLock,
+    repairHatchLock,
     isInsideOpenShaft,
     ladderVolume: {
       minX,

@@ -36,6 +36,8 @@ let weaponAudioReady = false;
 let selectedCharIndex = 0;
 let feedSeq = 1;
 let lowAmmoNotifiedSlot = '';
+let repairScoreAccum = 0;
+let repairFxTimer = 0;
 
 const listenerPos = new THREE.Vector3();
 const listenerForward = new THREE.Vector3();
@@ -155,6 +157,12 @@ const zombieManager = createZombieManager({
   onZombieDeathDrop: (pos) => lootDrops.trySpawnDrop(pos),
   onTunnelBreach: () => radioManager.trigger('tunnel_breach'),
   onArmoredSpawn: () => radioManager.trigger('armor_alert'),
+  onBarricadeBreak: (label) => pushKillFeed(`UYARI: ${label} yıkıldı!`, 'headshot'),
+  onHatchHit: () => radioManager.trigger('hatch_breach_attempt'),
+  onHatchBreach: () => {
+    radioManager.trigger('hatch_breached');
+    pushKillFeed('UYARI: Altgeçit kapağı kırıldı!', 'headshot');
+  },
 });
 
 const waveManager = createWaveManager({
@@ -199,6 +207,70 @@ function handleInteract() {
   }
 }
 
+function handleRepairUpdate(dt, { fHeld, holdTime }) {
+  if (gameState.phase !== 'playing' || !gameState.isLocked) {
+    gameState.player.isRepairing = false;
+    gameState.ui.repairState = null;
+    return;
+  }
+
+  const candidate = world.getRepairCandidate?.(engine.camera, gameState.player.position);
+  if (!candidate) {
+    gameState.player.isRepairing = false;
+    gameState.ui.repairState = null;
+    return;
+  }
+
+  const isHoldingRepair = fHeld && (candidate.kind !== 'hatch' || holdTime >= 0.22);
+  let curHp = candidate.hp;
+  let curMax = candidate.maxHp;
+
+  if (isHoldingRepair && curHp < curMax) {
+    gameState.player.isRepairing = true;
+    const healAmt = 35 * dt;
+    const isMetal = candidate.kind === 'hatch';
+    const res = isMetal
+      ? world.secretHatch?.repairHatchLock?.(healAmt)
+      : world.barricades?.repairBarricade?.(candidate.id, healAmt);
+
+    if (res && res.healed > 0) {
+      curHp = res.hp;
+      curMax = res.maxHp;
+      repairScoreAccum += res.healed;
+      const reachedFull = curHp >= curMax && repairScoreAccum >= 8;
+      if (repairScoreAccum >= 25 || reachedFull) {
+        repairScoreAccum = reachedFull ? 0 : repairScoreAccum - 25;
+        addScore(15);
+        pushKillFeed(
+          isMetal
+            ? 'SAVUNMA: +15 Puan (Kapak Takviyesi)'
+            : 'SAVUNMA: +15 Puan (Barikat Takviyesi)',
+          'bonus'
+        );
+      }
+
+      repairFxTimer -= dt;
+      if (repairFxTimer <= 0) {
+        repairFxTimer = 0.36;
+        soundManager.playRepairHammer?.(isMetal);
+        weaponEffects.spawnRepairSparks?.(res.point, res.normal, isMetal);
+      }
+    }
+  } else {
+    gameState.player.isRepairing = false;
+    repairFxTimer = Math.max(0, repairFxTimer - dt);
+  }
+
+  gameState.ui.repairState = {
+    label: candidate.label,
+    hp: Math.round(curHp),
+    maxHp: curMax,
+    pct: Math.round((curHp / curMax) * 100),
+    isHolding: isHoldingRepair && curHp < curMax,
+    kind: candidate.kind,
+  };
+}
+
 fpsController = createFpsController({
   camera: engine.camera,
   domElement: engine.renderer.domElement,
@@ -208,6 +280,7 @@ fpsController = createFpsController({
     hud?.setLocked(locked);
   },
   onInteract: handleInteract,
+  onRepairUpdate: handleRepairUpdate,
 });
 
 weaponSystem = createWeaponSystem({
@@ -274,6 +347,10 @@ function returnToCharacterSelect() {
   gameState.ui.damageIndicators.length = 0;
   gameState.ui.hitmarker = null;
   gameState.ui.headshotBanner = null;
+  gameState.ui.repairState = null;
+  gameState.player.isRepairing = false;
+  repairScoreAccum = 0;
+  repairFxTimer = 0;
   gameState.phase = 'menu';
   gameState.isLocked = false;
   hud?.hideGameOver();
@@ -319,6 +396,10 @@ function startMatch(charIndex) {
   gameState.ui.hitmarker = null;
   gameState.ui.headshotBanner = null;
   gameState.ui.killPulseTimer = 0;
+  gameState.ui.repairState = null;
+  gameState.player.isRepairing = false;
+  repairScoreAccum = 0;
+  repairFxTimer = 0;
   lowAmmoNotifiedSlot = '';
   radioManager.reset();
 

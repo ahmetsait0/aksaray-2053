@@ -15,6 +15,10 @@ import {
   playEmptyClickSynth,
   playEquipSynth,
   playImpactSynth,
+  playBarricadeHitSynth,
+  playBarricadeBreakSynth,
+  playHatchBangSynth,
+  playRepairHammerSynth,
 } from './combatSynth.js';
 
 export const SOUND_CATALOG = [
@@ -860,6 +864,22 @@ export function createSoundManager() {
           wetAmount: 0.24,
         });
       }
+    },
+    playBarricadeHit: () => {
+      const b = ensureContext();
+      if (b) playBarricadeHitSynth(b);
+    },
+    playBarricadeBreak: () => {
+      const b = ensureContext();
+      if (b) playBarricadeBreakSynth(b);
+    },
+    playHatchBang: () => {
+      const b = ensureContext();
+      if (b) playHatchBangSynth(b);
+    },
+    playRepairHammer: (isMetal = false) => {
+      const b = ensureContext();
+      if (b) playRepairHammerSynth(b, isMetal);
     },
     getSoundStatus,
     selectWeaponCandidate,

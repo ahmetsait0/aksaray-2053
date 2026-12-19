@@ -151,6 +151,20 @@ export function createRadioManager({ gameState }) {
         duration: 3.8,
         cooldown: 12,
       },
+      hatch_breach_attempt: {
+        sender: 'UYARI',
+        text: 'Altgeçit kapağı alttan zorlanıyor! Kapağı takviye edin!',
+        tone: 'danger',
+        duration: 4.8,
+        cooldown: 11,
+      },
+      hatch_breached: {
+        sender: 'UYARI',
+        text: 'Altgeçit kapağı kırıldı! Enfekteler karakola sızıyor!',
+        tone: 'danger',
+        duration: 4.8,
+        cooldown: 10,
+      },
       armor_alert: {
         sender: 'GÖZCÜ',
         text: 'Zırhlı enfekteler tespit edildi! Ağır kalibre veya el bombası kullanın!',

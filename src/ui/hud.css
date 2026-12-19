@@ -457,6 +457,118 @@ kbd {
   visibility: hidden;
 }
 
+/* Barikat & Gizli Kapak Tamir Göstergesi (Dairesel + Çubuk) */
+#repair-widget {
+  position: fixed;
+  top: calc(50% + 86px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px 8px 10px;
+  background: rgba(11, 16, 20, 0.9);
+  border: 1px solid rgba(229, 169, 60, 0.65);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.52);
+  pointer-events: none;
+  transition: opacity 0.12s ease, border-color 0.15s ease;
+}
+
+#repair-widget.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+}
+
+#repair-widget.is-active {
+  border-color: rgba(60, 255, 122, 0.9);
+  box-shadow: 0 0 18px rgba(60, 255, 122, 0.25), 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+.repair-ring-wrap {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+
+.repair-ring {
+  width: 44px;
+  height: 44px;
+  transform: rotate(-90deg);
+}
+
+.repair-ring-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 4;
+}
+
+.repair-ring-fill {
+  fill: none;
+  stroke: #e5a93c;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 113.1;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.06s linear, stroke 0.15s ease;
+}
+
+#repair-widget.is-active .repair-ring-fill {
+  stroke: #3cff7a;
+}
+
+.repair-pct {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+  color: #f4f7f2;
+  letter-spacing: -0.02em;
+}
+
+.repair-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 170px;
+}
+
+.repair-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #fff3d6;
+}
+
+.repair-bar-track {
+  width: 100%;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.repair-bar-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #e5a93c, #f5c95e);
+  transition: width 0.06s linear;
+}
+
+#repair-widget.is-active .repair-bar-fill {
+  background: linear-gradient(90deg, #27c85a, #54ff8a);
+}
+
+.repair-sub {
+  font-size: 10px;
+  font-weight: 600;
+  color: rgba(220, 228, 232, 0.78);
+  letter-spacing: 0.03em;
+}
+
 /* Karakter Geçiş Bildirimi */
 #character-toast {
   position: fixed;
