@@ -392,6 +392,74 @@ export function createWeaponEffects(scene, world = null) {
     });
   }
 
+  function spawnStunSpark(point) {
+    for (let i = 0; i < 4; i += 1) {
+      const vel = new THREE.Vector3(
+        (Math.random() - 0.5) * 2.4,
+        0.9 + Math.random() * 1.4,
+        (Math.random() - 0.5) * 2.4
+      );
+      spawnParticle({
+        pos: point,
+        vel,
+        color: i % 2 === 0 ? 0x6ce0ff : 0xffffff,
+        gravity: 4.5,
+        baseScale: 0.72,
+        maxAge: 0.16 + Math.random() * 0.1,
+      });
+    }
+  }
+
+  function spawnFlareSmoke(point) {
+    spawnParticle({
+      pos: point,
+      vel: new THREE.Vector3(
+        (Math.random() - 0.5) * 0.8,
+        1.15 + Math.random() * 0.7,
+        (Math.random() - 0.5) * 0.8
+      ),
+      color: Math.random() > 0.35 ? 0xff2c3d : 0xff7a66,
+      gravity: -0.75,
+      baseScale: 2.6,
+      growRate: 3.4,
+      baseOpacity: 0.42,
+      maxAge: 0.65,
+    });
+    for (let i = 0; i < 2; i += 1) {
+      spawnParticle({
+        pos: point,
+        vel: new THREE.Vector3(
+          (Math.random() - 0.5) * 2.2,
+          1.4 + Math.random() * 1.8,
+          (Math.random() - 0.5) * 2.2
+        ),
+        color: i === 0 ? 0xffd2b8 : 0xff3b4d,
+        gravity: 6.2,
+        baseScale: 0.78,
+        maxAge: 0.24 + Math.random() * 0.12,
+      });
+    }
+  }
+
+  function spawnTurretShutdownSmoke(point) {
+    for (let i = 0; i < 10; i += 1) {
+      spawnParticle({
+        pos: point,
+        vel: new THREE.Vector3(
+          (Math.random() - 0.5) * 1.8,
+          0.9 + Math.random() * 1.5,
+          (Math.random() - 0.5) * 1.8
+        ),
+        color: i % 3 === 0 ? 0xff9e44 : 0x7c8288,
+        gravity: -0.5,
+        baseScale: 2.5,
+        growRate: 2.8,
+        baseOpacity: 0.45,
+        maxAge: 0.55 + Math.random() * 0.25,
+      });
+    }
+  }
+
   function spawnMuzzleSmoke(origin, forward) {
     for (let i = 0; i < 2; i += 1) {
       const vel = forward
@@ -554,6 +622,9 @@ export function createWeaponEffects(scene, world = null) {
     spawnArmorSpark,
     spawnWoodSplinters,
     spawnRepairSparks,
+    spawnStunSpark,
+    spawnFlareSmoke,
+    spawnTurretShutdownSmoke,
     spawnMuzzleSmoke,
     spawnShell,
     clear,

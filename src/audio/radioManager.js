@@ -179,6 +179,41 @@ export function createRadioManager({ gameState }) {
         duration: 3.6,
         cooldown: 20,
       },
+      ability_demir: {
+        sender: 'UZM. ÇVŞ. DEMİR',
+        text: 'Taarruz modu aktif, ateş serbest!',
+        tone: 'alert',
+        duration: 3.8,
+        cooldown: 4,
+      },
+      ability_kaya: {
+        sender: 'UZM. ÇVŞ. KAYA',
+        text: 'Şok darbesi patladı, hat açıldı!',
+        tone: 'alert',
+        duration: 3.6,
+        cooldown: 4,
+      },
+      ability_kartal: {
+        sender: 'UZM. ÇVŞ. KARTAL',
+        text: 'Termal tarama devrede! Tüm hedefler işaretlendi.',
+        tone: 'alert',
+        duration: 3.8,
+        cooldown: 4,
+      },
+      ability_sahin: {
+        sender: 'UZM. ÇVŞ. ŞAHİN',
+        text: 'İşaret fişeği atıldı! Sürüyü üzerine çekiyorum.',
+        tone: 'warn',
+        duration: 3.8,
+        cooldown: 4,
+      },
+      ability_polat: {
+        sender: 'UZM. ÇVŞ. POLAT',
+        text: 'Otomatik nöbetçi taret kuruldu, bölge emniyette!',
+        tone: 'clear',
+        duration: 3.8,
+        cooldown: 4,
+      },
     };
 
     const base = presets[eventKey] || {

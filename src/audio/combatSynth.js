@@ -438,3 +438,186 @@ export function playRepairHammerSynth(bus, isMetal = false) {
     });
   }
 }
+
+export function playAbilityOverdriveSynth(bus) {
+  const t = bus.ctx.currentTime;
+  bus.tone(t, {
+    type: 'sawtooth',
+    freqStart: 180,
+    freqEnd: 540,
+    duration: 0.32,
+    attack: 0.02,
+    gainPeak: 0.22,
+    wetAmount: 0.28,
+  });
+  bus.tone(t + 0.08, {
+    type: 'triangle',
+    freqStart: 360,
+    freqEnd: 920,
+    duration: 0.26,
+    attack: 0.015,
+    gainPeak: 0.18,
+    wetAmount: 0.3,
+  });
+}
+
+export function playAbilityShockwaveSynth(bus) {
+  const t = bus.ctx.currentTime;
+  bus.tone(t, {
+    type: 'sine',
+    freqStart: 220,
+    freqEnd: 32,
+    duration: 0.52,
+    attack: 0.002,
+    gainPeak: 0.65,
+    wetAmount: 0.45,
+  });
+  bus.tone(t, {
+    type: 'sawtooth',
+    freqStart: 1480,
+    freqEnd: 240,
+    duration: 0.26,
+    attack: 0.003,
+    gainPeak: 0.26,
+    wetAmount: 0.35,
+  });
+  bus.noiseBurst(t, {
+    buffer: bus.crackNoise,
+    duration: 0.22,
+    filterType: 'bandpass',
+    freqStart: 3200,
+    freqEnd: 480,
+    q: 1.4,
+    attack: 0.001,
+    gainPeak: 0.44,
+    wetAmount: 0.4,
+  });
+}
+
+export function playAbilityThermalSynth(bus) {
+  const t = bus.ctx.currentTime;
+  bus.tone(t, {
+    type: 'sine',
+    freqStart: 620,
+    freqEnd: 1380,
+    duration: 0.22,
+    attack: 0.01,
+    gainPeak: 0.2,
+    wetAmount: 0.42,
+  });
+  bus.tone(t + 0.16, {
+    type: 'sine',
+    freqStart: 1240,
+    freqEnd: 1620,
+    duration: 0.26,
+    attack: 0.01,
+    gainPeak: 0.16,
+    wetAmount: 0.45,
+  });
+}
+
+export function playAbilityFlareSynth(bus) {
+  const t = bus.ctx.currentTime;
+  bus.tone(t, {
+    type: 'triangle',
+    freqStart: 540,
+    freqEnd: 210,
+    duration: 0.12,
+    gainPeak: 0.22,
+    wetAmount: 0.2,
+  });
+  bus.noiseBurst(t + 0.03, {
+    buffer: bus.whiteNoise,
+    duration: 0.42,
+    filterType: 'bandpass',
+    freqStart: 2800,
+    freqEnd: 1450,
+    q: 1.8,
+    attack: 0.015,
+    gainPeak: 0.24,
+    wetAmount: 0.32,
+  });
+}
+
+export function playTurretDeploySynth(bus) {
+  const t = bus.ctx.currentTime;
+  bus.tone(t, {
+    type: 'triangle',
+    freqStart: 190,
+    freqEnd: 85,
+    duration: 0.12,
+    gainPeak: 0.34,
+    wetAmount: 0.2,
+  });
+  bus.noiseBurst(t + 0.06, {
+    buffer: bus.whiteNoise,
+    duration: 0.09,
+    filterType: 'bandpass',
+    freqStart: 2200,
+    freqEnd: 950,
+    q: 2.6,
+    gainPeak: 0.22,
+    wetAmount: 0.22,
+  });
+  bus.tone(t + 0.16, {
+    type: 'square',
+    freqStart: 880,
+    freqEnd: 1320,
+    duration: 0.075,
+    gainPeak: 0.12,
+    wetAmount: 0.18,
+  });
+  bus.tone(t + 0.25, {
+    type: 'square',
+    freqStart: 1320,
+    freqEnd: 1760,
+    duration: 0.09,
+    gainPeak: 0.13,
+    wetAmount: 0.18,
+  });
+}
+
+export function playTurretShotSynth(bus) {
+  const t = bus.ctx.currentTime;
+  bus.noiseBurst(t, {
+    buffer: bus.crackNoise,
+    duration: 0.042,
+    filterType: 'bandpass',
+    freqStart: 2450 + Math.random() * 280,
+    freqEnd: 680,
+    q: 1.5,
+    attack: 0.001,
+    gainPeak: 0.26,
+    wetAmount: 0.25,
+  });
+  bus.tone(t, {
+    type: 'square',
+    freqStart: 290,
+    freqEnd: 92,
+    duration: 0.055,
+    attack: 0.001,
+    gainPeak: 0.18,
+    wetAmount: 0.18,
+  });
+}
+
+export function playTurretShutdownSynth(bus) {
+  const t = bus.ctx.currentTime;
+  bus.tone(t, {
+    type: 'sawtooth',
+    freqStart: 760,
+    freqEnd: 140,
+    duration: 0.35,
+    gainPeak: 0.16,
+    wetAmount: 0.25,
+  });
+  bus.noiseBurst(t + 0.08, {
+    buffer: bus.pinkNoise,
+    duration: 0.26,
+    filterType: 'lowpass',
+    freqStart: 1400,
+    freqEnd: 320,
+    gainPeak: 0.18,
+    wetAmount: 0.28,
+  });
+}

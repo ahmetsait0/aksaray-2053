@@ -83,6 +83,7 @@ export function createZombieManager({
       model.headPivot.rotation.set(0, 0, 0);
       for (const mesh of model.flashMeshes) {
         mesh.material = mesh.userData.baseMaterial;
+        mesh.renderOrder = 0;
       }
       model.root.traverse((child) => {
         if (child.isMesh && child.userData.hitZone) {
@@ -99,6 +100,7 @@ export function createZombieManager({
     if (bucket && bucket.length < 54) {
       for (const mesh of model.flashMeshes) {
         mesh.material = mesh.userData.baseMaterial;
+        mesh.renderOrder = 0;
       }
       setModelShadow(model, false);
       bucket.push(model);
@@ -154,6 +156,10 @@ export function createZombieManager({
       flinchRoll: 0,
       headSnapTimer: 0,
       slowTimer: 0,
+      stunTimer: 0,
+      stunSparkTimer: 0,
+      isThermalMarked: false,
+      flareLured: false,
       attackTimer: 0.4,
       attackAnimTimer: 0,
       attackWindupTimer: 0,
@@ -241,10 +247,30 @@ export function createZombieManager({
     gameState.world.activeZombies = zombies.size;
   }
 
-  function setFlashState(z, active) {
-    for (const mesh of z.model.flashMeshes) {
-      mesh.material = active ? pool.hitFlashMat : mesh.userData.baseMaterial;
+  function syncZombieVisualMat(z, thermalActive) {
+    const isHit = z.hitFlashTimer > 0;
+    z.isThermalMarked = Boolean(thermalActive);
+    for (let i = 0; i < z.model.flashMeshes.length; i += 1) {
+      const mesh = z.model.flashMeshes[i];
+      if (isHit) {
+        mesh.material = pool.hitFlashMat;
+        mesh.renderOrder = thermalActive ? 15 : 0;
+      } else if (thermalActive) {
+        mesh.material =
+          mesh.userData.hitZone === 'head'
+            ? pool.thermalHeadMat
+            : pool.thermalMat;
+        mesh.renderOrder = 15;
+      } else {
+        mesh.material = mesh.userData.baseMaterial;
+        mesh.renderOrder = 0;
+      }
     }
+  }
+
+  function setFlashState(z, active) {
+    if (!active) z.hitFlashTimer = 0;
+    syncZombieVisualMat(z, Boolean(gameState.world.thermalScanActive));
   }
 
   function getLocalHitProjection(yaw, dir) {
@@ -285,9 +311,11 @@ export function createZombieManager({
     const isArmorHit = Boolean(
       (z.type.hasVest && !isHeadshot) || (z.type.hasHelmet && isHeadshot)
     );
+    const hsBonus = isHeadshot ? (gameState.player.headshotBonusMult ?? 1.0) : 1.0;
+    const thermalBonus = gameState.world.thermalScanActive ? 1.3 : 1.0;
     const finalDamage = isHeadshot
-      ? Math.round(rawDamage * z.type.headshotMult)
-      : Math.round(rawDamage);
+      ? Math.round(rawDamage * z.type.headshotMult * hsBonus * thermalBonus)
+      : Math.round(rawDamage * thermalBonus);
     z.hp = Math.max(0, z.hp - finalDamage);
 
     if (hitPoint && hitNormal) {
@@ -340,10 +368,14 @@ export function createZombieManager({
     if (z.hp <= 0) {
       killed = true;
       z.vault = null;
+      z.stunTimer = 0;
       z.attackTargetType = 'player';
       z.attackBarricadeId = null;
       zombies.delete(zombieId);
-      setFlashState(z, false);
+      for (const mesh of z.model.flashMeshes) {
+        mesh.material = mesh.userData.baseMaterial;
+        mesh.renderOrder = 0;
+      }
 
       zombieGroup.remove(z.model.root);
       corpseGroup.add(z.model.root);
@@ -424,6 +456,57 @@ export function createZombieManager({
     return { hitCount, killCount };
   }
 
+  function applyShockwave(
+    origin,
+    radius = 7.5,
+    damage = 35,
+    pushDist = 3.5,
+    stunSec = 3.5
+  ) {
+    let hitCount = 0;
+    let killCount = 0;
+    const snapshot = [...zombies.values()];
+
+    for (const z of snapshot) {
+      const dx = z.pos.x - origin.x;
+      const dz = z.pos.z - origin.z;
+      const dy = Math.abs(z.pos.y - origin.y);
+      if (dy > 3.2) continue;
+      const distXZ = Math.hypot(dx, dz);
+      if (distXZ > radius) continue;
+
+      const dir = new THREE.Vector3(dx, 0, dz);
+      if (dir.lengthSq() < 0.0001) dir.set(1, 0, 0);
+      dir.normalize();
+
+      z.stunTimer = Math.max(z.stunTimer, stunSec);
+      z.stunSparkTimer = 0.05;
+      z.attackWindupActive = false;
+      z.attackWindupTimer = 0;
+      z.attackAnimTimer = 0;
+
+      const hitPt = new THREE.Vector3(
+        z.pos.x,
+        z.pos.y + 1.15 * z.type.scale,
+        z.pos.z
+      );
+      effects.spawnStunSpark?.(hitPt);
+
+      const res = damageZombie(z.id, damage, {
+        isHeadshot: false,
+        hitPoint: hitPt,
+        hitNormal: dir,
+        knockbackDir: dir,
+        knockbackDist: pushDist * 0.92,
+        staggerDuration: 0.55,
+      });
+      if (res.hit) hitCount += 1;
+      if (res.killed) killCount += 1;
+    }
+
+    return { hitCount, killCount };
+  }
+
   function resolveColliderAxis(z, c, dx, dz, axis, r, spanBottom, spanTop) {
     if (spanTop <= c.minY || spanBottom >= c.maxY) return;
     if (
@@ -483,14 +566,24 @@ export function createZombieManager({
     z.pos.z = clamp(z.pos.z, b.minZ + r, b.maxZ - r);
   }
 
-  function hasDirectPathXZ(ax, az, bx, bz, y, radius = 0.35) {
+  function hasDirectPathXZ(
+    ax,
+    az,
+    bx,
+    bz,
+    y,
+    radius = 0.35,
+    ignoreDoorBarricades = false
+  ) {
     const spanBottom = y + 0.25;
     const spanTop = y + 1.65;
     const minX = Math.min(ax, bx) - radius;
     const maxX = Math.max(ax, bx) + radius;
     const minZ = Math.min(az, bz) - radius;
     const maxZ = Math.max(az, bz) + radius;
-    const doorColliders = world.barricades?.getZombieDoorColliders?.() || [];
+    const doorColliders = ignoreDoorBarricades
+      ? []
+      : world.barricades?.getZombieDoorColliders?.() || [];
 
     const checkList = (collList) => {
       for (const c of collList) {
@@ -516,7 +609,7 @@ export function createZombieManager({
 
   function applyPlayerMeleeDamage(amount, sourcePos = null) {
     if (onPlayerDamage) {
-      onPlayerDamage(amount, 0.18, sourcePos);
+      onPlayerDamage(amount, 0.18, sourcePos, { isMelee: true });
       return;
     }
     const p = gameState.player;
@@ -610,6 +703,10 @@ export function createZombieManager({
       const frameSlot = frameTick % 3;
       const pPos = gameState.player.position;
       const hatchOpen = Boolean(gameState.world.hatchOpen);
+      const thermalActive = Boolean(gameState.world.thermalScanActive);
+      const activeFlare = gameState.world.activeFlare?.active
+        ? gameState.world.activeFlare
+        : null;
       activeList.length = 0;
       for (const z of zombies.values()) activeList.push(z);
       const list = activeList;
@@ -619,13 +716,45 @@ export function createZombieManager({
 
         if (z.hitFlashTimer > 0) {
           z.hitFlashTimer -= dt;
-          if (z.hitFlashTimer <= 0) setFlashState(z, false);
+          if (z.hitFlashTimer <= 0) {
+            syncZombieVisualMat(z, thermalActive);
+          }
+        } else if (z.isThermalMarked !== thermalActive) {
+          syncZombieVisualMat(z, thermalActive);
         }
         z.flinchTimer = Math.max(0, z.flinchTimer - dt);
         z.headSnapTimer = Math.max(0, z.headSnapTimer - dt);
         z.slowTimer = Math.max(0, z.slowTimer - dt);
+        if (z.stunTimer > 0) {
+          z.stunTimer = Math.max(0, z.stunTimer - dt);
+          z.attackWindupActive = false;
+          z.attackWindupTimer = 0;
+          z.stunSparkTimer -= dt;
+          if (z.stunSparkTimer <= 0) {
+            z.stunSparkTimer = 0.26;
+            effects.spawnStunSpark?.(
+              new THREE.Vector3(
+                z.pos.x + (Math.random() - 0.5) * 0.22,
+                z.pos.y + 1.68 * z.type.scale,
+                z.pos.z + (Math.random() - 0.5) * 0.22
+              )
+            );
+          }
+        }
         z.attackTimer = Math.max(0, z.attackTimer - dt);
         z.attackAnimTimer = Math.max(0, z.attackAnimTimer - dt);
+
+        // Şahin [Q] İşaret Fişeği: 12m içindeki zombileri üstüne çeker ve %40 yavaşlatır
+        const flareDistXZ = activeFlare
+          ? Math.hypot(activeFlare.x - z.pos.x, activeFlare.z - z.pos.z)
+          : Infinity;
+        const luredByFlare = Boolean(
+          activeFlare &&
+            flareDistXZ <= (activeFlare.radius || 12) &&
+            Math.abs(activeFlare.y - z.pos.y) < 3.2
+        );
+        const flareStateChanged = luredByFlare !== z.flareLured;
+        z.flareLured = luredByFlare;
 
         const toPlayerX = pPos.x - z.pos.x;
         const toPlayerZ = pPos.z - z.pos.z;
@@ -645,17 +774,22 @@ export function createZombieManager({
         z.repathTimer -= dt;
         const isFar = distPlayerXZ > 35.0;
         const canRepathThisFrame = !isFar || z.aiSlot === frameSlot;
+        const navTarget = luredByFlare ? activeFlare : pPos;
         if (
           z.path.length === 0 ||
           z.lastHatchState !== hatchOpen ||
+          flareStateChanged ||
           (z.repathTimer <= 0 && canRepathThisFrame)
         ) {
-          updatePathForZombie(z, pPos, hatchOpen);
+          updatePathForZombie(z, navTarget, hatchOpen);
         }
 
+        const isStunned = z.stunTimer > 0;
         const attackStartDist = z.type.attackRange ?? 1.85;
         const attackHitDist = z.type.attackHitRange ?? 2.05;
         const canReachPlayerDirectly =
+          !isStunned &&
+          !luredByFlare &&
           distPlayerXZ <= attackHitDist &&
           distPlayerY < 1.9 &&
           hasDirectPathXZ(
@@ -667,6 +801,8 @@ export function createZombieManager({
             0.14
           );
         const inAttackRange =
+          !isStunned &&
+          !luredByFlare &&
           distPlayerXZ <= attackStartDist &&
           distPlayerY < 1.85 &&
           canReachPlayerDirectly;
@@ -698,7 +834,8 @@ export function createZombieManager({
             (targetNodeId === 'shaft_top' || targetNodeId === 'shaft_bot') &&
             Math.abs((targetNode?.y ?? z.pos.y) - z.pos.y) > 1.0);
 
-        const speedScale = z.slowTimer > 0.15 ? 0.0 : z.slowTimer > 0 ? 0.35 : 1.0;
+        const baseSlowScale = z.slowTimer > 0.15 ? 0.0 : z.slowTimer > 0 ? 0.35 : 1.0;
+        const speedScale = isStunned ? 0.0 : baseSlowScale * (luredByFlare ? 0.6 : 1.0);
         let moveVx = 0;
         let moveVz = 0;
         let climbActive = false;
@@ -775,7 +912,7 @@ export function createZombieManager({
             }
 
             // Kapalı kapağa alttan ulaşınca kapağı zorla yumrukla
-            if (canForceClosedHatch && z.pos.y >= -1.85) {
+            if (canForceClosedHatch && z.pos.y >= -1.85 && !isStunned) {
               hatchBangingActive = true;
               attackingStructure = true;
               if (!z.attackWindupActive && z.attackTimer <= 0 && z.slowTimer <= 0) {
@@ -814,7 +951,7 @@ export function createZombieManager({
             moveVz = (dz / distToBarricade) * z.type.speed * speedScale;
           } else {
             attackingStructure = true;
-            if (!z.attackWindupActive && z.attackTimer <= 0 && z.slowTimer <= 0) {
+            if (!isStunned && !z.attackWindupActive && z.attackTimer <= 0 && z.slowTimer <= 0) {
               z.attackWindupActive = true;
               z.attackWindupTimer = z.type.attackWindup ?? 0.35;
               z.attackAnimTimer = 0.55;
@@ -857,6 +994,27 @@ export function createZombieManager({
               duration: 0.55,
             };
             climbActive = true;
+          }
+        } else if (luredByFlare && activeFlare && !isStunned && speedScale > 0) {
+          structureLookTarget = activeFlare;
+          if (flareDistXZ > 1.25) {
+            const directFlare = hasDirectPathXZ(
+              z.pos.x,
+              z.pos.z,
+              activeFlare.x,
+              activeFlare.z,
+              z.pos.y,
+              z.type.radius * 0.85
+            );
+            const gx = directFlare ? activeFlare.x : (targetNode?.x ?? activeFlare.x);
+            const gz = directFlare ? activeFlare.z : (targetNode?.z ?? activeFlare.z);
+            const dx = gx - z.pos.x;
+            const dz = gz - z.pos.z;
+            const d = Math.hypot(dx, dz);
+            if (d > 0.08) {
+              moveVx = (dx / d) * z.type.speed * speedScale;
+              moveVz = (dz / d) * z.type.speed * speedScale;
+            }
           }
         } else if (!inAttackRange && !z.attackWindupActive && speedScale > 0) {
           const directChase =
@@ -987,7 +1145,15 @@ export function createZombieManager({
         }
 
         // 3 saniyeden fazla takılan zombiyi en yakın geçerli rota düğümüne kurtar
-        if (!inAttackRange && !attackingStructure && !z.attackWindupActive && !z.vault && z.slowTimer <= 0) {
+        if (
+          !inAttackRange &&
+          !attackingStructure &&
+          !isStunned &&
+          !luredByFlare &&
+          !z.attackWindupActive &&
+          !z.vault &&
+          z.slowTimer <= 0
+        ) {
           if (z.pos.distanceTo(z.stuckAnchor) > 0.45) {
             z.stuckTimer = 0;
             z.stuckAnchor.copy(z.pos);
@@ -1040,12 +1206,13 @@ export function createZombieManager({
 
         const flinchDecay =
           z.flinchTimer > 0 ? Math.sin((z.flinchTimer / 0.2) * Math.PI * 0.5) : 0;
-        z.model.torsoPivot.rotation.x = z.type.hunch + z.flinchPitch * flinchDecay;
-        z.model.torsoPivot.rotation.z = stride * 0.06 + z.flinchRoll * flinchDecay;
+        const stunJitter = isStunned ? Math.sin(frameTick * 0.9 + z.aiSlot) * 0.14 : 0;
+        z.model.torsoPivot.rotation.x = z.type.hunch + z.flinchPitch * flinchDecay + Math.abs(stunJitter) * 0.5;
+        z.model.torsoPivot.rotation.z = stride * 0.06 + z.flinchRoll * flinchDecay + stunJitter;
 
         const headSnap = z.headSnapTimer > 0 ? -0.78 * (z.headSnapTimer / 0.26) : 0;
-        z.model.headPivot.rotation.x = headSnap;
-        z.model.headPivot.rotation.z = -stride * 0.08;
+        z.model.headPivot.rotation.x = headSnap + (isStunned ? -0.25 : 0);
+        z.model.headPivot.rotation.z = -stride * 0.08 - stunJitter * 1.4;
       }
     }
 
@@ -1158,10 +1325,13 @@ export function createZombieManager({
     spawnFromWave,
     spawnBurstFromWave,
     getActiveCount: () => zombies.size,
+    getActiveZombies: () => activeList,
+    hasDirectPathXZ,
     findMeleeTargets,
     resetAndSpawnInitial,
     damageZombie,
     applyExplosionDamage,
+    applyShockwave,
     clear,
     update,
     dispose,

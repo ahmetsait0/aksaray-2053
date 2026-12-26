@@ -167,7 +167,74 @@
 .cs-details {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
+  max-height: calc(100vh - 180px);
+  overflow-y: auto;
+}
+
+.detail-abilities {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.detail-skill-box {
+  padding: 8px 10px;
+  background: rgba(10, 15, 20, 0.72);
+  border: 1px solid rgba(154, 178, 152, 0.2);
+  border-left: 3px solid rgba(126, 200, 126, 0.75);
+}
+
+.detail-skill-box.is-active-skill {
+  border-left-color: var(--hud-amber);
+  background: rgba(22, 20, 14, 0.74);
+}
+
+.detail-skill-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.skill-badge {
+  padding: 1px 6px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.skill-badge-passive {
+  background: rgba(88, 186, 114, 0.2);
+  border: 1px solid rgba(110, 214, 134, 0.55);
+  color: #9ff0b0;
+}
+
+.skill-badge-q {
+  background: rgba(229, 169, 60, 0.22);
+  border: 1px solid rgba(229, 169, 60, 0.65);
+  color: #ffe39b;
+}
+
+.skill-name {
+  font-size: 12px;
+  color: #f3f7f2;
+  letter-spacing: 0.04em;
+}
+
+.skill-meta {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--hud-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.skill-desc {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.42;
+  color: rgba(215, 224, 216, 0.85);
 }
 
 .detail-role-row {

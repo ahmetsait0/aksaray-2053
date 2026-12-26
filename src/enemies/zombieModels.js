@@ -198,6 +198,26 @@ export function createZombieAssetPool() {
     roughness: 0.45,
   });
 
+  // Kartal [Q] Taktik Termal Tarama: duvar, sis ve altgeçit arkasından kızıl-turuncu görünürlük
+  const thermalMat = new THREE.MeshBasicMaterial({
+    color: 0xff4e1c,
+    transparent: true,
+    opacity: 0.9,
+    depthTest: false,
+    depthWrite: false,
+    fog: false,
+    toneMapped: false,
+  });
+  const thermalHeadMat = new THREE.MeshBasicMaterial({
+    color: 0xffd95a,
+    transparent: true,
+    opacity: 0.98,
+    depthTest: false,
+    depthWrite: false,
+    fog: false,
+    toneMapped: false,
+  });
+
   const sharedMats = {
     boot: new THREE.MeshStandardMaterial({ color: 0x18191c, roughness: 0.85 }),
     blood: new THREE.MeshStandardMaterial({ color: 0x5c0e11, roughness: 0.68 }),
@@ -296,6 +316,8 @@ export function createZombieAssetPool() {
     textures.forEach((t) => t.dispose());
     Object.values(geometries).forEach((g) => g.dispose());
     hitFlashMat.dispose();
+    thermalMat.dispose();
+    thermalHeadMat.dispose();
     walkerShirtVariants.forEach((m) => m.dispose());
     Object.values(sharedMats).forEach((m) => m.dispose());
     Object.values(perTypeMats).forEach((set) => {
@@ -308,6 +330,8 @@ export function createZombieAssetPool() {
   return {
     geometries,
     hitFlashMat,
+    thermalMat,
+    thermalHeadMat,
     sharedMats,
     perTypeMats,
     variantCounter: 0,

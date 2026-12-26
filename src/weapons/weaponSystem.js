@@ -276,16 +276,29 @@ export function createWeaponSystem({
     emptyWarningTimer = 0;
 
     const p = gameState.player;
+    const pass = char.passive || {};
     p.characterId = char.id;
     p.characterName = char.name;
     p.characterRole = char.role;
-    p.sprintMultiplier = char.sprintMultiplier;
+    p.sprintMultiplier = char.sprintMultiplier ?? 1.0;
+    p.moveSpeedMultiplier = char.moveSpeedMultiplier ?? 1.0;
+    p.reloadTimeMult = pass.reloadTimeMult ?? 1.0;
+    p.meleeDamageResist = pass.meleeDamageResist ?? 0;
+    p.flashlightBoost = pass.flashlightBoost ?? 1.0;
+    p.headshotBonusMult = pass.headshotBonusMult ?? 1.0;
+    p.knifeDamageMult = pass.knifeDamageMult ?? 1.0;
+    p.repairSpeedMult = pass.repairSpeedMult ?? 1.0;
+    p.overdriveActive = false;
     p.maxArmor = char.baseArmor;
     p.armor = char.baseArmor;
     p.health = 100;
     p.weaponSpeedMult = 1.0;
 
     rebuildViewmodel();
+  }
+
+  function getEffectiveReloadTime(def) {
+    return def.reloadTime * (gameState.player.reloadTimeMult ?? 1.0);
   }
 
   function startReload() {
@@ -295,7 +308,7 @@ export function createWeaponSystem({
     if (reloadTimer > 0 || drawTimer > 0) return;
     if (slotAmmo.mag >= def.magSize || slotAmmo.reserve <= 0) return;
 
-    reloadTimer = def.reloadTime;
+    reloadTimer = getEffectiveReloadTime(def);
     reloadStage = 0;
     adsHeld = false;
     audio.playReloadStage('out');
@@ -379,7 +392,8 @@ export function createWeaponSystem({
       : [];
 
     if (sweepTargets.length > 0 && zombieManager) {
-      const dmg = meleeIsHeavy ? def.heavyDamage : def.damage;
+      const knifeMult = gameState.player.knifeDamageMult ?? 1.0;
+      const dmg = Math.round((meleeIsHeavy ? def.heavyDamage : def.damage) * knifeMult);
       const kbDist = meleeIsHeavy
         ? (def.heavyKnockbackDist ?? 1.7)
         : (def.knockbackDist ?? 1.1);
@@ -521,9 +535,10 @@ export function createWeaponSystem({
 
     const slotAmmo = ammoState[activeSlot];
     const p = gameState.player;
+    const overdrive = Boolean(p.overdriveActive);
     if (p.isOnLadder || drawTimer > 0 || reloadTimer > 0) return;
 
-    if (slotAmmo.mag <= 0) {
+    if (!overdrive && slotAmmo.mag <= 0) {
       fireCooldown = 0.22;
       emptyWarningTimer = 1.1;
       audio.playEmptyClick();
@@ -531,9 +546,13 @@ export function createWeaponSystem({
       return;
     }
 
-    slotAmmo.mag -= 1;
-    fireCooldown = 60 / def.rpm;
-    if (def.pumpDuration) pumpTimer = def.pumpDuration;
+    if (!overdrive) {
+      slotAmmo.mag -= 1;
+    }
+    const fireRateMult = overdrive ? 1.25 : 1.0;
+    const recoilMult = overdrive ? 0.6 : 1.0;
+    fireCooldown = 60 / (def.rpm * fireRateMult);
+    if (def.pumpDuration) pumpTimer = def.pumpDuration / fireRateMult;
 
     muzzleFlashTimer = 0.045;
     viewmodel.muzzleFlash.visible = true;
@@ -554,26 +573,26 @@ export function createWeaponSystem({
     worldMuzzleLight.intensity = def.muzzleLight ?? 4.8;
 
     // Yaylı geri tepme, mikro sarsıntı ve FOV vuruşu
-    const adsScale = 1 - adsBlend * 0.35;
+    const adsScale = (1 - adsBlend * 0.35) * recoilMult;
     springZ.vel += def.kickBack * 17 * adsScale;
     springPitch.vel += def.kickPitch * 19 * adsScale;
     springRoll.vel += (Math.random() - 0.5) * 2 * (def.kickRoll ?? 1.8) * adsScale;
     if (viewmodel.slide) slideKick = 0.045;
 
-    const adsRecoilScale = 1 - adsBlend * 0.25;
+    const adsRecoilScale = (1 - adsBlend * 0.25) * recoilMult;
     fpsController.addRecoil?.(
       def.recoilPitch * adsRecoilScale,
       (Math.random() - 0.5) * 2 * def.recoilYaw * adsRecoilScale
     );
     if (def.fovPunch) {
-      fpsController.addFovPunch?.(def.fovPunch * (1 - adsBlend * 0.45));
+      fpsController.addFovPunch?.(def.fovPunch * (1 - adsBlend * 0.45) * recoilMult);
     }
     if (def.microShake) {
-      fpsController.addShake?.(def.microShake);
+      fpsController.addShake?.(def.microShake * recoilMult);
     }
 
     const spread = computeCurrentSpread(def);
-    spreadBloom = Math.min(spreadBloom + def.hipSpread * 0.55, 0.08);
+    spreadBloom = Math.min(spreadBloom + def.hipSpread * 0.55 * recoilMult, 0.08);
 
     rapidShotCount += 1;
     rapidShotTimer = 0.28;
@@ -811,8 +830,9 @@ export function createWeaponSystem({
     // Şarjör yenileme
     let reloadProgress = 0;
     if (reloadTimer > 0) {
+      const effReload = Math.max(0.1, getEffectiveReloadTime(def));
       reloadTimer = Math.max(0, reloadTimer - dt);
-      reloadProgress = 1 - reloadTimer / def.reloadTime;
+      reloadProgress = 1 - reloadTimer / effReload;
       if (reloadProgress > 0.55 && reloadStage === 0) {
         reloadStage = 1;
         audio.playReloadStage('in');
@@ -1033,6 +1053,11 @@ export function createWeaponSystem({
     emptyWarningTimer = 0;
   }
 
+  function onOverdriveStart() {
+    cancelReload();
+    emptyWarningTimer = 0;
+  }
+
   function resetAllEffects() {
     grenadeManager.clear();
     effects.clear?.();
@@ -1084,6 +1109,7 @@ export function createWeaponSystem({
     selectCharacter,
     switchSlot,
     refillAmmoAndGrenades,
+    onOverdriveStart,
     addOneMagToActiveWeapon,
     addOneGrenade,
     resetAllEffects,

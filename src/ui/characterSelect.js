@@ -22,6 +22,11 @@ export function createCharacterSelect({ onStartSolo }) {
   const detailRoleEl = document.getElementById('detail-role');
   const detailPerkEl = document.getElementById('detail-perk');
   const detailDescEl = document.getElementById('detail-desc');
+  const detailPassiveNameEl = document.getElementById('detail-passive-name');
+  const detailPassiveDescEl = document.getElementById('detail-passive-desc');
+  const detailAbilityNameEl = document.getElementById('detail-ability-name');
+  const detailAbilityMetaEl = document.getElementById('detail-ability-meta');
+  const detailAbilityDescEl = document.getElementById('detail-ability-desc');
   const primaryNameEl = document.getElementById('detail-primary-name');
   const primarySubEl = document.getElementById('detail-primary-sub');
   const barDamageEl = document.getElementById('bar-damage');
@@ -145,6 +150,26 @@ export function createCharacterSelect({ onStartSolo }) {
     detailRoleEl.style.color = char.accentHex;
     detailPerkEl.textContent = char.perkLabel;
     detailDescEl.textContent = char.description;
+
+    if (detailPassiveNameEl && char.passive) {
+      detailPassiveNameEl.textContent = char.passive.name;
+    }
+    if (detailPassiveDescEl && char.passive) {
+      detailPassiveDescEl.textContent = char.passive.desc;
+    }
+    if (detailAbilityNameEl && char.ability) {
+      detailAbilityNameEl.textContent = char.ability.name;
+      detailAbilityNameEl.style.color = char.ability.colorHex;
+    }
+    if (detailAbilityMetaEl && char.ability) {
+      detailAbilityMetaEl.textContent =
+        char.ability.duration > 0
+          ? `${char.ability.duration} sn • ${char.ability.cooldown} sn`
+          : `Anlık • ${char.ability.cooldown} sn`;
+    }
+    if (detailAbilityDescEl && char.ability) {
+      detailAbilityDescEl.textContent = char.ability.shortDesc;
+    }
 
     primaryNameEl.textContent = pDef.name;
     primarySubEl.textContent = pDef.subtitle;

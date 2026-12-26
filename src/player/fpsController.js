@@ -34,6 +34,7 @@ export function createFpsController({
   onLockChange,
   onInteract,
   onRepairUpdate,
+  onUseAbility,
 }) {
   const keys = new Set();
   let ctrlHeld = false;
@@ -67,6 +68,15 @@ export function createFpsController({
   flashlight.intensity = gameState.player.flashlightOn ? 55 : 0;
   camera.add(flashlight);
   camera.add(flashlight.target);
+
+  function syncCharacterPassives() {
+    const boost = gameState.player.flashlightBoost ?? 1.0;
+    flashlight.angle = Math.min(Math.PI / 3.5, (Math.PI / 6.5) * boost);
+    flashlight.distance = 58 * boost;
+    flashlight.shadow.camera.far = 58 * boost;
+    flashlight.shadow.camera.updateProjectionMatrix();
+    flashlight.intensity = gameState.player.flashlightOn ? 55 * boost : 0;
+  }
 
   function lock() {
     try {
@@ -130,6 +140,7 @@ export function createFpsController({
       e.code === 'ControlRight' ||
       e.code === 'KeyC' ||
       e.code === 'KeyF' ||
+      e.code === 'KeyQ' ||
       e.code === 'KeyT'
     ) {
       e.preventDefault();
@@ -175,9 +186,14 @@ export function createFpsController({
       }
     }
 
+    if (e.code === 'KeyQ' && !e.repeat) {
+      onUseAbility?.();
+    }
+
     if (e.code === 'KeyT' && !e.repeat) {
       gameState.player.flashlightOn = !gameState.player.flashlightOn;
-      flashlight.intensity = gameState.player.flashlightOn ? 55 : 0;
+      const boost = gameState.player.flashlightBoost ?? 1.0;
+      flashlight.intensity = gameState.player.flashlightOn ? 55 * boost : 0;
     }
   }
 
@@ -489,6 +505,7 @@ export function createFpsController({
       }
     } else {
       const weaponMult = p.weaponSpeedMult ?? 1;
+      const movePassMult = p.moveSpeedMultiplier ?? 1;
       const isMeleeEquipped = Boolean(p.weapon?.isMelee);
       const backMoveMult =
         moveForward < 0 ? (isMeleeEquipped ? 0.95 : 0.92) : 1.0;
@@ -496,8 +513,8 @@ export function createFpsController({
         (isCrouching
           ? CROUCH_SPEED
           : isSprinting
-            ? SPRINT_SPEED * (p.sprintMultiplier ?? 1)
-            : WALK_SPEED) *
+            ? SPRINT_SPEED * (p.sprintMultiplier ?? 1) * movePassMult
+            : WALK_SPEED * movePassMult) *
         weaponMult *
         backMoveMult;
       const targetSpeed =
@@ -598,6 +615,7 @@ export function createFpsController({
   return {
     lock,
     update,
+    syncCharacterPassives,
     addRecoil,
     addFovPunch,
     addShake,

@@ -19,6 +19,13 @@ import {
   playBarricadeBreakSynth,
   playHatchBangSynth,
   playRepairHammerSynth,
+  playAbilityOverdriveSynth,
+  playAbilityShockwaveSynth,
+  playAbilityThermalSynth,
+  playAbilityFlareSynth,
+  playTurretDeploySynth,
+  playTurretShotSynth,
+  playTurretShutdownSynth,
 } from './combatSynth.js';
 
 export const SOUND_CATALOG = [
@@ -880,6 +887,34 @@ export function createSoundManager() {
     playRepairHammer: (isMetal = false) => {
       const b = ensureContext();
       if (b) playRepairHammerSynth(b, isMetal);
+    },
+    playAbilityOverdrive: () => {
+      const b = ensureContext();
+      if (b) playAbilityOverdriveSynth(b);
+    },
+    playAbilityShockwave: () => {
+      const b = ensureContext();
+      if (b) playAbilityShockwaveSynth(b);
+    },
+    playAbilityThermal: () => {
+      const b = ensureContext();
+      if (b) playAbilityThermalSynth(b);
+    },
+    playAbilityFlare: () => {
+      const b = ensureContext();
+      if (b) playAbilityFlareSynth(b);
+    },
+    playTurretDeploy: () => {
+      const b = ensureContext();
+      if (b) playTurretDeploySynth(b);
+    },
+    playTurretShot: () => {
+      const b = ensureContext();
+      if (b) playTurretShotSynth(b);
+    },
+    playTurretShutdown: () => {
+      const b = ensureContext();
+      if (b) playTurretShutdownSynth(b);
     },
     getSoundStatus,
     selectWeaponCandidate,

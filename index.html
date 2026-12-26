@@ -41,6 +41,24 @@
           <h2 id="detail-name" class="detail-name">Uzm. Çvş. Demir</h2>
           <p id="detail-desc" class="detail-desc"></p>
 
+          <div class="detail-abilities">
+            <div class="detail-skill-box">
+              <div class="detail-skill-head">
+                <span class="skill-badge skill-badge-passive">PASİF</span>
+                <strong id="detail-passive-name" class="skill-name">Hızlı Şarjör</strong>
+              </div>
+              <p id="detail-passive-desc" class="skill-desc"></p>
+            </div>
+            <div class="detail-skill-box is-active-skill">
+              <div class="detail-skill-head">
+                <span class="skill-badge skill-badge-q">[Q] YETENEK</span>
+                <strong id="detail-ability-name" class="skill-name">Taarruz Dopingi</strong>
+                <span id="detail-ability-meta" class="skill-meta">10 sn • 35 sn</span>
+              </div>
+              <p id="detail-ability-desc" class="skill-desc"></p>
+            </div>
+          </div>
+
           <div class="detail-bars">
             <div class="detail-weapon-head">
               <span id="detail-primary-name">MPT-76</span>
@@ -77,6 +95,7 @@
 
     <div id="hud" class="is-menu" aria-live="off">
       <div id="damage-vignette" aria-hidden="true"></div>
+      <div id="ability-vignette" aria-hidden="true"></div>
       <div id="damage-indicators" aria-hidden="true"></div>
 
       <div id="hud-fps-chip" class="hud-chip" aria-label="Canlı FPS">
@@ -261,9 +280,26 @@
           <li><kbd>W A S D</kbd><span>Hareket / Koş (Shift)</span></li>
           <li><kbd>C / SPACE</kbd><span>Çömel / Zıpla</span></li>
           <li><kbd>F / T</kbd><span>Etkileşim / Fener</span></li>
+          <li><kbd>Q</kbd><span>Sınıf Yeteneği</span></li>
           <li><kbd>B</kbd><span>Rota Ağı (Debug)</span></li>
           <li><kbd>M</kbd><span>Ses Durumu / Test</span></li>
         </ul>
+      </aside>
+
+      <aside id="hud-ability" class="hud-panel hud-visor is-ready" aria-label="Sınıf Aktif Yeteneği">
+        <div class="ability-key-col">
+          <kbd class="ability-kbd">Q</kbd>
+          <span id="ability-icon" class="ability-icon" aria-hidden="true"></span>
+        </div>
+        <div class="ability-body">
+          <div class="ability-top">
+            <span id="ability-name" class="ability-name">TAARRUZ DOPİNGİ</span>
+            <span id="ability-status" class="ability-status">HAZIR</span>
+          </div>
+          <div class="ability-track">
+            <div id="ability-bar-fill" class="ability-bar-fill"></div>
+          </div>
+        </div>
       </aside>
 
       <aside id="hud-weapon" class="hud-panel hud-visor" aria-label="Karakter ve Silah Bilgisi">

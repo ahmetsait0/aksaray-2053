@@ -1,4 +1,5 @@
 import {
+  ABILITY_ICONS,
   COMPASS_LANDMARKS,
   ROLE_RANK_ICONS,
   WEAPON_SILHOUETTES,
@@ -52,6 +53,13 @@ export function createHud({
   const waveBannerSubEl = document.getElementById('wave-banner-sub');
   const killFeedEl = document.getElementById('kill-feed');
   const damageVignetteEl = document.getElementById('damage-vignette');
+  const abilityVignetteEl = document.getElementById('ability-vignette');
+
+  const abilityPanelEl = document.getElementById('hud-ability');
+  const abilityIconEl = document.getElementById('ability-icon');
+  const abilityNameEl = document.getElementById('ability-name');
+  const abilityStatusEl = document.getElementById('ability-status');
+  const abilityBarFillEl = document.getElementById('ability-bar-fill');
 
   const vitalsRankIconEl = document.getElementById('vitals-rank-icon');
   const vitalsCharNameEl = document.getElementById('vitals-char-name');
@@ -141,6 +149,7 @@ export function createHud({
   let lastFeedSignature = '';
   let lastWeaponIconId = '';
   let lastCharIconId = '';
+  let lastAbilityIconId = '';
 
   // Pusula derece şeridi ve 4 Aksaray işaret düğümünü 1 kez oluştur (60 FPS DOM dostu)
   const COMPASS_TICKS = [];
@@ -458,6 +467,49 @@ export function createHud({
     const flashOpacity = Math.min(0.95, Math.max(lowHpBias, gameState.ui.damageFlash || 0));
     damageVignetteEl.style.opacity = flashOpacity.toFixed(3);
 
+    // [Q] Yetenek ekran kenarı efekti (Demir adrenalin, Kartal termal, Kaya şok parlaması)
+    if (abilityVignetteEl) {
+      const shock = gameState.ui.shockFlash || 0;
+      const ov = gameState.ui.abilityOverlay;
+      abilityVignetteEl.classList.toggle('is-overdrive', ov === 'overdrive' && shock <= 0.02);
+      abilityVignetteEl.classList.toggle('is-thermal', ov === 'thermal' && shock <= 0.02);
+      abilityVignetteEl.classList.toggle('is-shock', shock > 0.02);
+      if (shock > 0.02) {
+        abilityVignetteEl.style.opacity = Math.min(1, shock).toFixed(3);
+      } else if (ov === 'overdrive' || ov === 'thermal') {
+        abilityVignetteEl.style.opacity = '1';
+      } else {
+        abilityVignetteEl.style.opacity = '0';
+      }
+    }
+
+    // [Q] Sınıf Yeteneği HUD Paneli
+    const ab = p.ability;
+    if (abilityPanelEl && ab) {
+      if (abilityIconEl && lastAbilityIconId !== ab.id) {
+        lastAbilityIconId = ab.id;
+        abilityIconEl.innerHTML = ABILITY_ICONS[ab.id] || ABILITY_ICONS.overdrive;
+      }
+      abilityPanelEl.style.setProperty('--ability-color', ab.colorHex || '#f5b841');
+      abilityPanelEl.classList.toggle('is-ready', ab.state === 'ready');
+      abilityPanelEl.classList.toggle('is-active', ab.state === 'active');
+      abilityPanelEl.classList.toggle('is-cooldown', ab.state === 'cooldown');
+      if (abilityNameEl) {
+        abilityNameEl.textContent = (ab.name || '').toLocaleUpperCase('tr-TR');
+      }
+      const fillPct = Math.max(0, Math.min(100, Math.round((ab.readyRatio ?? 1) * 100)));
+      if (abilityBarFillEl) abilityBarFillEl.style.width = `${fillPct}%`;
+      if (abilityStatusEl) {
+        if (ab.state === 'ready') {
+          abilityStatusEl.textContent = 'HAZIR [Q]';
+        } else if (ab.state === 'active') {
+          abilityStatusEl.textContent = `AKTİF ${ab.activeTimer.toFixed(1)}s`;
+        } else {
+          abilityStatusEl.textContent = `${Math.ceil(ab.cooldownTimer)}s • %${fillPct}`;
+        }
+      }
+    }
+
     const feed = gameState.ui.killFeed || [];
     const sig = feed.map((f) => `${f.id}:${f.text}`).join('|');
     if (sig !== lastFeedSignature) {
@@ -531,10 +583,11 @@ export function createHud({
         if (repairLabelEl) repairLabelEl.textContent = rep.label;
         if (repairBarFillEl) repairBarFillEl.style.width = `${clampedPct}%`;
         if (repairSubEl) {
+          const rate = rep.ratePerSec || 35;
           repairSubEl.textContent = rep.isHolding
             ? rep.kind === 'hatch'
-              ? 'Takviye ediliyor... (+35 HP/sn)'
-              : 'Tamir ediliyor... (+35 HP/sn)'
+              ? `Takviye ediliyor... (+${rate} HP/sn)`
+              : `Tamir ediliyor... (+${rate} HP/sn)`
             : `${rep.hp} / ${rep.maxHp} Dayanıklılık`;
         }
       } else {

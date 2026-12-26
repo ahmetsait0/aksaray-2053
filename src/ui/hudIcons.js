@@ -22,6 +22,14 @@ export const ROLE_RANK_ICONS = {
   polat: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>`,
 };
 
+export const ABILITY_ICONS = {
+  overdrive: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 10-12h-7l0-8z"/></svg>`,
+  shockwave: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2" fill="currentColor"/><circle cx="12" cy="12" r="7" stroke-dasharray="3 2"/><circle cx="12" cy="12" r="10.2" opacity="0.65"/></svg>`,
+  thermal_scan: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>`,
+  tactical_flare: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v3M6.3 5.3l2.1 2.1M17.7 5.3l-2.1 2.1M4 11h3M17 11h3"/><circle cx="12" cy="10" r="2.2" fill="currentColor"/><rect x="9.5" y="13.5" width="5" height="7.5" rx="1"/></svg>`,
+  sentry_turret: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="9" height="6" rx="1"/><path d="M15 8h6M15 10h5M10.5 12v4M10.5 16l-5 5M10.5 16l5 5M10.5 16v5"/></svg>`,
+};
+
 export const COMPASS_LANDMARKS = [
   { id: 'karakol', label: 'KARAKOL', x: 0, z: 0, color: '#e5a93c' },
   { id: 'altgecit', label: 'ALTGEÇİT', x: 0, z: -3.8, color: '#5cc8ff' },

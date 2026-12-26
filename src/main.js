@@ -7,6 +7,7 @@ import { loadSavedQuality } from './core/atmosphere.js';
 import { createAksarayMap } from './world/aksarayMap.js';
 import { createLootDrops } from './world/lootDrops.js';
 import { createFpsController } from './player/fpsController.js';
+import { createAbilityManager } from './player/abilities.js';
 import { createSoundManager } from './audio/soundManager.js';
 import { createAmbientManager } from './audio/ambientManager.js';
 import { createRadioManager } from './audio/radioManager.js';
@@ -73,6 +74,7 @@ const lootDrops = createLootDrops(engine.scene, world);
 
 let fpsController = null;
 let weaponSystem = null;
+let abilityManager = null;
 let hud = null;
 let charSelect = null;
 let soundPanel = null;
@@ -90,10 +92,11 @@ function enterGameOver() {
   hud?.showGameOver();
 }
 
-function handlePlayerDamage(amount, shake = 0.18, sourcePos = null) {
+function handlePlayerDamage(amount, shake = 0.18, sourcePos = null, { isMelee = false } = {}) {
   if (gameState.phase !== 'playing') return;
   const p = gameState.player;
-  const dmg = Math.max(0, Math.round(amount));
+  const meleeScale = isMelee ? 1 - (p.meleeDamageResist || 0) : 1;
+  const dmg = Math.max(0, Math.round(amount * meleeScale));
   if (dmg <= 0) return;
 
   const armorAbsorb = Math.min(p.armor, dmg);
@@ -227,7 +230,8 @@ function handleRepairUpdate(dt, { fHeld, holdTime }) {
 
   if (isHoldingRepair && curHp < curMax) {
     gameState.player.isRepairing = true;
-    const healAmt = 35 * dt;
+    const repairRate = 35 * (gameState.player.repairSpeedMult ?? 1.0);
+    const healAmt = repairRate * dt;
     const isMetal = candidate.kind === 'hatch';
     const res = isMetal
       ? world.secretHatch?.repairHatchLock?.(healAmt)
@@ -267,6 +271,7 @@ function handleRepairUpdate(dt, { fHeld, holdTime }) {
     maxHp: curMax,
     pct: Math.round((curHp / curMax) * 100),
     isHolding: isHoldingRepair && curHp < curMax,
+    ratePerSec: Math.round(35 * (gameState.player.repairSpeedMult ?? 1.0)),
     kind: candidate.kind,
   };
 }
@@ -281,6 +286,7 @@ fpsController = createFpsController({
   },
   onInteract: handleInteract,
   onRepairUpdate: handleRepairUpdate,
+  onUseAbility: () => abilityManager?.triggerAbility(),
 });
 
 weaponSystem = createWeaponSystem({
@@ -296,6 +302,20 @@ weaponSystem = createWeaponSystem({
   effects: weaponEffects,
   zombieManager,
   onPlayerDamage: handlePlayerDamage,
+  onRecordKill: handleRecordKill,
+});
+
+abilityManager = createAbilityManager({
+  scene: engine.scene,
+  camera: engine.camera,
+  world,
+  gameState,
+  zombieManager,
+  weaponSystem,
+  fpsController,
+  effects: weaponEffects,
+  audio: soundManager,
+  radio: radioManager,
   onRecordKill: handleRecordKill,
 });
 
@@ -341,6 +361,7 @@ function returnToCharacterSelect() {
   zombieManager.clear();
   lootDrops.clear();
   weaponSystem.resetAllEffects();
+  abilityManager.reset();
   world.resetWorld?.();
   gameState.ui.killFeed.length = 0;
   gameState.ui.damageFlash = 0;
@@ -383,6 +404,7 @@ function startMatch(charIndex) {
   lootDrops.clear();
   weaponSystem.resetAllEffects();
   weaponSystem.selectCharacter(charIndex);
+  abilityManager.reset();
   fpsController.resetToSpawn();
   world.resetWorld?.();
 
@@ -498,6 +520,7 @@ function animate(now) {
     weaponEffects.update(dt);
     weaponSystem.update(dt);
     zombieManager.update(dt);
+    abilityManager.update(dt);
     lootDrops.update(dt, gameState.player.position, {
       onPickupAmmo: () => {
         const res = weaponSystem.addOneMagToActiveWeapon();
