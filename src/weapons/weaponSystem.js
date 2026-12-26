@@ -52,8 +52,9 @@ export function createWeaponSystem({
     world,
     gameState,
     audio,
+    zombieManager,
     onPlayerDamage,
-    onExplode: ({ position, radius, maxDamage, shake }) => {
+    onExplode: ({ position, radius, maxDamage, shake, sourceName }) => {
       if (shake > 0) fpsController.addShake?.(shake);
       const res = zombieManager?.applyExplosionDamage?.(position, radius, maxDamage);
       if (res && res.hitCount > 0) {
@@ -64,7 +65,7 @@ export function createWeaponSystem({
       }
       if (res && res.killCount > 0) {
         onRecordKill?.({
-          weaponName: 'El Bombası',
+          weaponName: sourceName || 'El Bombası',
           zombieName: `${res.killCount} Zombi`,
           isHeadshot: false,
           count: res.killCount,
@@ -110,12 +111,18 @@ export function createWeaponSystem({
   let activeSlot = 'primary';
   let lastGunSlot = 'primary';
   let returnSlotAfterThrow = null;
+  let equippedPrimaryId = 'mpt76';
+  let primaryAmmoCache = {};
   let ammoState = {
     primary: { mag: 0, reserve: 0 },
     secondary: { mag: 0, reserve: 0 },
   };
   let grenadeCount = 3;
   let viewmodel = null;
+  let drumAngle = 0;
+  let drumTargetAngle = 0;
+  let scopeRangeTimer = 0;
+  let scopeRangeMeters = null;
 
   let fireHeld = false;
   let adsHeld = false;
@@ -183,8 +190,50 @@ export function createWeaponSystem({
   function getWeaponDef(slot = activeSlot) {
     if (slot === 'melee') return WEAPONS.knife;
     if (slot === 'grenade') return WEAPONS.grenade;
+    if (slot === 'primary') {
+      return WEAPONS[equippedPrimaryId] || WEAPONS[getCharacter().primary];
+    }
     const char = getCharacter();
     return WEAPONS[char[slot]];
+  }
+
+  function getPrimaryUpgrades() {
+    return (
+      gameState.armory?.upgrades || {
+        damage: 0,
+        capacity: 0,
+        handling: 0,
+      }
+    );
+  }
+
+  function getMaxGrenades() {
+    return Math.min(
+      5,
+      WEAPONS.grenade.startCount + (gameState.armory?.extraGrenadeCapacity || 0)
+    );
+  }
+
+  function getEffectiveMagSize(def, slot = activeSlot) {
+    if (!def || def.isMelee || def.isGrenade) return 0;
+    const capLv = slot === 'primary' ? getPrimaryUpgrades().capacity : 0;
+    return Math.max(1, Math.round(def.magSize * (1 + capLv * 0.3)));
+  }
+
+  function getEffectiveReserveMax(def, slot = activeSlot) {
+    if (!def || def.isMelee || def.isGrenade) return 0;
+    const capLv = slot === 'primary' ? getPrimaryUpgrades().capacity : 0;
+    return Math.max(1, Math.round(def.reserveMax * (1 + capLv * 0.3)));
+  }
+
+  function getEffectiveDamage(def, slot = activeSlot) {
+    const dmgLv = slot === 'primary' ? getPrimaryUpgrades().damage : 0;
+    return Math.round(def.damage * (1 + dmgLv * 0.2));
+  }
+
+  function getEffectiveHandlingRecoilMult(slot = activeSlot) {
+    const handLv = slot === 'primary' ? getPrimaryUpgrades().handling : 0;
+    return Math.max(0.45, 1 - handLv * 0.15);
   }
 
   function disposeObjectGroup(group) {
@@ -206,6 +255,8 @@ export function createWeaponSystem({
       disposeObjectGroup(viewmodel.root);
     }
     viewmodel = buildWeaponModel(getWeaponDef(), getCharacter());
+    drumAngle = 0;
+    drumTargetAngle = 0;
     weaponPivot.add(viewmodel.root);
   }
 
@@ -261,10 +312,25 @@ export function createWeaponSystem({
     activeSlot = 'primary';
     lastGunSlot = 'primary';
     returnSlotAfterThrow = null;
+    equippedPrimaryId = char.primary;
+    primaryAmmoCache = {};
+
+    if (gameState.armory) {
+      gameState.armory.ownedPrimaryIds = [char.primary];
+      gameState.armory.equippedPrimaryId = char.primary;
+      gameState.armory.upgrades.damage = 0;
+      gameState.armory.upgrades.capacity = 0;
+      gameState.armory.upgrades.handling = 0;
+      gameState.armory.extraGrenadeCapacity = 0;
+      gameState.armory.armorUpgradesBought = 0;
+      gameState.armory.isOpen = false;
+    }
+
     ammoState = {
       primary: { mag: pDef.magSize, reserve: pDef.reserveMax },
       secondary: { mag: sDef.magSize, reserve: sDef.reserveMax },
     };
+    primaryAmmoCache[char.primary] = ammoState.primary;
     grenadeCount = WEAPONS.grenade.startCount;
     drawTimer = pDef.drawTime;
     pumpTimer = 0;
@@ -297,18 +363,22 @@ export function createWeaponSystem({
     rebuildViewmodel();
   }
 
-  function getEffectiveReloadTime(def) {
-    return def.reloadTime * (gameState.player.reloadTimeMult ?? 1.0);
+  function getEffectiveReloadTime(def, slot = activeSlot) {
+    const passMult = gameState.player.reloadTimeMult ?? 1.0;
+    const handLv = slot === 'primary' ? getPrimaryUpgrades().handling : 0;
+    const handMult = Math.max(0.45, 1 - handLv * 0.15);
+    return def.reloadTime * passMult * handMult;
   }
 
   function startReload() {
     const def = getWeaponDef();
     if (def.isMelee || def.isGrenade) return;
     const slotAmmo = ammoState[activeSlot];
+    const effMag = getEffectiveMagSize(def, activeSlot);
     if (reloadTimer > 0 || drawTimer > 0) return;
-    if (slotAmmo.mag >= def.magSize || slotAmmo.reserve <= 0) return;
+    if (slotAmmo.mag >= effMag || slotAmmo.reserve <= 0) return;
 
-    reloadTimer = getEffectiveReloadTime(def);
+    reloadTimer = getEffectiveReloadTime(def, activeSlot);
     reloadStage = 0;
     adsHeld = false;
     audio.playReloadStage('out');
@@ -317,7 +387,8 @@ export function createWeaponSystem({
   function completeReload() {
     const def = getWeaponDef();
     const slotAmmo = ammoState[activeSlot];
-    const needed = def.magSize - slotAmmo.mag;
+    const effMag = getEffectiveMagSize(def, activeSlot);
+    const needed = effMag - slotAmmo.mag;
     const transfer = Math.min(needed, slotAmmo.reserve);
     slotAmmo.mag += transfer;
     slotAmmo.reserve -= transfer;
@@ -550,9 +621,13 @@ export function createWeaponSystem({
       slotAmmo.mag -= 1;
     }
     const fireRateMult = overdrive ? 1.25 : 1.0;
-    const recoilMult = overdrive ? 0.6 : 1.0;
+    const recoilMult =
+      (overdrive ? 0.6 : 1.0) * getEffectiveHandlingRecoilMult(activeSlot);
     fireCooldown = 60 / (def.rpm * fireRateMult);
     if (def.pumpDuration) pumpTimer = def.pumpDuration / fireRateMult;
+    if (viewmodel?.drum) {
+      drumTargetAngle += Math.PI / 3;
+    }
 
     muzzleFlashTimer = 0.045;
     viewmodel.muzzleFlash.visible = true;
@@ -603,14 +678,36 @@ export function createWeaponSystem({
         : weaponPivot.position.clone().add(viewmodel.muzzleLocalPos);
     muzzleWorld.applyMatrix4(camera.matrixWorld);
 
-    const playedSample = weaponAudio?.playShot({
-      weaponId: def.id,
-      position: { x: muzzleWorld.x, y: muzzleWorld.y, z: muzzleWorld.z },
-      isPlayer: true,
-      environment: p.position.y < -1.5 ? 'indoor' : 'outdoor',
-    });
+    const playedSample = def.isShopWeapon
+      ? false
+      : weaponAudio?.playShot({
+          weaponId: def.id,
+          position: { x: muzzleWorld.x, y: muzzleWorld.y, z: muzzleWorld.z },
+          isPlayer: true,
+          environment: p.position.y < -1.5 ? 'indoor' : 'outdoor',
+        });
     if (!playedSample) {
       audio.playShot(def.soundProfile);
+    }
+
+    // MGL-40: 40mm yüksek patlayıcı mermi (yay çizerek gider, çarpınca ANINDA patlar)
+    if (def.isLauncher) {
+      const launchOrigin = camera.position
+        .clone()
+        .addScaledVector(camForward, 0.55)
+        .addScaledVector(camRight, 0.1 * (1 - adsBlend))
+        .addScaledVector(camUp, -0.06);
+      effects.spawnMuzzleSmoke?.(muzzleWorld, camForward);
+      grenadeManager.launch40mm(launchOrigin, camForward, {
+        speed: def.projectileSpeed ?? 28,
+        upBoost: def.projectileUpBoost ?? 2.8,
+        radius: def.blastRadius ?? 4.5,
+        damage: getEffectiveDamage(def, activeSlot),
+        selfDamageScale: def.selfDamageScale ?? 0.35,
+        sourceName: def.name,
+      });
+      if (slotAmmo.mag === 0) emptyWarningTimer = 1.4;
+      return;
     }
 
     // Boş kovan fırlatma & namlu dumanı
@@ -619,23 +716,28 @@ export function createWeaponSystem({
         ? new THREE.Vector3(0.14, -0.08, -0.22)
         : weaponPivot.position.clone().add(new THREE.Vector3(0.045, 0.02, -0.05));
     const ejectWorld = ejectLocal.applyMatrix4(camera.matrixWorld);
-    effects.spawnShell?.(
-      ejectWorld,
-      camRight,
-      camUp,
-      camForward,
-      def.shellType === 'shotgun'
-    );
+    if (def.shellType !== 'none') {
+      effects.spawnShell?.(
+        ejectWorld,
+        camRight,
+        camUp,
+        camForward,
+        def.shellType === 'shotgun'
+      );
+    }
     if (
       rapidShotCount >= 2 ||
       def.shellType === 'shotgun' ||
       def.soundProfile === 'sniper' ||
+      def.soundProfile === 'heavy_sniper' ||
       def.soundProfile === 'deagle'
     ) {
       effects.spawnMuzzleSmoke?.(muzzleWorld, camForward);
     }
 
     const targets = collectRayTargets();
+    const effDamage = getEffectiveDamage(def, activeSlot);
+    const maxPierce = Math.max(1, def.pierceCount ?? 1);
 
     let anySurfaceHit = false;
     let anyZombieHit = false;
@@ -654,38 +756,52 @@ export function createWeaponSystem({
       raycaster.set(camera.position, tmpRayDir);
       const hits = raycaster.intersectObjects(targets, true);
       if (hits.length > 0) {
-        const hit = hits[0];
-        effects.spawnTracer(muzzleWorld, hit.point, def.tracerColor);
-        const hitNormal = getWorldNormal(hit);
-        const zId = hit.object.userData?.zombieId;
-        if (zId && zombieManager) {
-          const isHeadshot = hit.object.userData?.hitZone === 'head';
-          const res = zombieManager.damageZombie(zId, def.damage, {
-            isHeadshot,
-            hitPoint: hit.point,
-            hitNormal,
-            knockbackDir: tmpRayDir,
-            knockbackForce: def.knockback ?? 2.6,
-          });
-          if (res.hit) {
-            anyZombieHit = true;
-            if (res.isHeadshot) anyHeadshot = true;
-            if (res.isArmorHit) anyArmorHit = true;
-            if (res.killed) {
-              anyKill = true;
-              onRecordKill?.({
-                weaponName: def.name,
-                zombieName: res.zombieName,
-                isHeadshot: res.isHeadshot,
-                count: 1,
-                isGrenade: false,
-              });
+        const hitZombieIds = new Set();
+        let piercedCount = 0;
+        let tracerEnd = hits[0].point;
+
+        for (let hi = 0; hi < hits.length; hi += 1) {
+          const hit = hits[hi];
+          const hitNormal = getWorldNormal(hit);
+          const zId = hit.object.userData?.zombieId;
+          if (zId && zombieManager) {
+            if (hitZombieIds.has(zId)) continue;
+            hitZombieIds.add(zId);
+            tracerEnd = hit.point;
+            const isHeadshot = hit.object.userData?.hitZone === 'head';
+            const res = zombieManager.damageZombie(zId, effDamage, {
+              isHeadshot,
+              hitPoint: hit.point,
+              hitNormal,
+              knockbackDir: tmpRayDir,
+              knockbackForce: def.knockback ?? 2.6,
+              armorBonusMult: def.armorBonusMult ?? 1.0,
+            });
+            if (res.hit) {
+              anyZombieHit = true;
+              piercedCount += 1;
+              if (res.isHeadshot) anyHeadshot = true;
+              if (res.isArmorHit) anyArmorHit = true;
+              if (res.killed) {
+                anyKill = true;
+                onRecordKill?.({
+                  weaponName: def.name,
+                  zombieName: res.zombieName,
+                  isHeadshot: res.isHeadshot,
+                  count: 1,
+                  isGrenade: false,
+                });
+              }
             }
+            if (piercedCount >= maxPierce) break;
+          } else {
+            tracerEnd = hit.point;
+            effects.spawnImpact(hit.point, hitNormal);
+            anySurfaceHit = true;
+            break;
           }
-        } else {
-          effects.spawnImpact(hit.point, hitNormal);
-          anySurfaceHit = true;
         }
+        effects.spawnTracer(muzzleWorld, tracerEnd, def.tracerColor);
       } else {
         tmpFarPoint.copy(camera.position).addScaledVector(tmpRayDir, 110);
         effects.spawnTracer(muzzleWorld, tmpFarPoint, def.tracerColor);
@@ -969,6 +1085,10 @@ export function createWeaponSystem({
     if (viewmodel.slide) {
       viewmodel.slide.position.z = viewmodel.slideRestZ + slideKick;
     }
+    if (viewmodel.drum) {
+      drumAngle += (drumTargetAngle - drumAngle) * (1 - Math.exp(-16 * dt));
+      viewmodel.drum.rotation.z = drumAngle;
+    }
     if (viewmodel.pumpForend && def.pumpDuration) {
       const pNorm = pumpTimer / def.pumpDuration;
       const slideBack =
@@ -977,32 +1097,50 @@ export function createWeaponSystem({
     }
 
     const isScoped = Boolean(def.scopeOverlay && isAiming && adsBlend > 0.72);
+    if (isScoped && def.scopeType === 'bora12') {
+      scopeRangeTimer -= dt;
+      if (scopeRangeTimer <= 0) {
+        scopeRangeTimer = 0.09;
+        tmpRayDir.set(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+        raycaster.set(camera.position, tmpRayDir);
+        const rHits = raycaster.intersectObjects(collectRayTargets(), true);
+        scopeRangeMeters = rHits.length > 0 ? Math.round(rHits[0].distance) : null;
+      }
+    } else {
+      scopeRangeMeters = null;
+      scopeRangeTimer = 0;
+    }
     viewmodel.root.visible = !isScoped && !(throwTimer > 0 && throwReleased);
 
     p.weaponSpeedMult = activeSlot === 'melee' ? WEAPONS.knife.moveSpeedMult : 1.0;
     p.adsFovTarget = isAiming ? def.adsFov : null;
     p.adsSensitivityMult = isAiming ? def.adsSensitivityMult : 1.0;
 
+    const primaryDef = getWeaponDef('primary');
+    const effMagSize = getEffectiveMagSize(def, activeSlot);
+    const maxGrenades = getMaxGrenades();
     const w = p.weapon;
     w.activeSlot = activeSlot;
     w.activeId = def.id;
     w.name = def.name;
     w.subtitle = def.subtitle;
-    w.primaryId = char.primary;
-    w.primaryName = WEAPONS[char.primary].name;
+    w.primaryId = primaryDef.id;
+    w.primaryName = primaryDef.name;
     w.secondaryId = char.secondary;
     w.secondaryName = WEAPONS[char.secondary].name;
     w.mag = slotAmmo.mag;
-    w.magSize = def.magSize || 0;
+    w.magSize = effMagSize;
     w.reserve = slotAmmo.reserve;
     w.grenades = grenadeCount;
-    w.maxGrenades = WEAPONS.grenade.startCount;
+    w.maxGrenades = maxGrenades;
     w.isMelee = Boolean(def.isMelee);
     w.isGrenade = Boolean(def.isGrenade);
     w.isAiming = isAiming;
     w.isReloading = reloadTimer > 0;
     w.reloadProgress = reloadProgress;
     w.isScoped = isScoped;
+    w.scopeType = isScoped ? def.scopeType || 'standard' : null;
+    w.scopeRangeMeters = scopeRangeMeters;
     w.adsBlend = adsBlend;
     w.adsSpeed = def.adsSpeed || 12;
     w.spread = computeCurrentSpread(def);
@@ -1010,7 +1148,7 @@ export function createWeaponSystem({
       (isGun && slotAmmo.mag === 0) ||
       (def.isGrenade && grenadeCount === 0) ||
       emptyWarningTimer > 0;
-    w.lowAmmo = isGun && slotAmmo.mag > 0 && slotAmmo.mag <= Math.ceil(def.magSize * 0.25);
+    w.lowAmmo = isGun && slotAmmo.mag > 0 && slotAmmo.mag <= Math.ceil(effMagSize * 0.25);
   }
 
   selectCharacter(0);
@@ -1042,14 +1180,67 @@ export function createWeaponSystem({
   }
 
   function refillAmmoAndGrenades() {
-    const char = getCharacter();
-    const pDef = WEAPONS[char.primary];
-    const sDef = WEAPONS[char.secondary];
-    ammoState.primary.reserve = pDef.reserveMax;
+    const pDef = getWeaponDef('primary');
+    const sDef = getWeaponDef('secondary');
+    const pMagMax = getEffectiveMagSize(pDef, 'primary');
+    const pResMax = getEffectiveReserveMax(pDef, 'primary');
+    ammoState.primary.reserve = pResMax;
+    ammoState.primary.mag = pMagMax;
     ammoState.secondary.reserve = sDef.reserveMax;
-    if (ammoState.primary.mag === 0) ammoState.primary.mag = pDef.magSize;
     if (ammoState.secondary.mag === 0) ammoState.secondary.mag = sDef.magSize;
-    grenadeCount = WEAPONS.grenade.startCount;
+    grenadeCount = getMaxGrenades();
+    emptyWarningTimer = 0;
+  }
+
+  function equipPrimaryWeapon(weaponId, { refill = false } = {}) {
+    const def = WEAPONS[weaponId];
+    if (!def || def.slot !== 'primary') return false;
+    cancelReload();
+    primaryAmmoCache[equippedPrimaryId] = ammoState.primary;
+    equippedPrimaryId = weaponId;
+    if (gameState.armory) {
+      gameState.armory.equippedPrimaryId = weaponId;
+    }
+
+    const effMag = getEffectiveMagSize(def, 'primary');
+    const effRes = getEffectiveReserveMax(def, 'primary');
+    if (!primaryAmmoCache[weaponId] || refill) {
+      primaryAmmoCache[weaponId] = { mag: effMag, reserve: effRes };
+    } else {
+      primaryAmmoCache[weaponId].mag = Math.min(effMag, primaryAmmoCache[weaponId].mag);
+      primaryAmmoCache[weaponId].reserve = Math.min(effRes, primaryAmmoCache[weaponId].reserve);
+    }
+    ammoState.primary = primaryAmmoCache[weaponId];
+
+    activeSlot = 'primary';
+    lastGunSlot = 'primary';
+    drawTimer = def.drawTime;
+    pumpTimer = 0;
+    slideKick = 0;
+    emptyWarningTimer = 0;
+    rebuildViewmodel();
+    audio.playEquip();
+    return true;
+  }
+
+  function onPrimaryCapacityUpgraded() {
+    const pDef = getWeaponDef('primary');
+    const newMag = getEffectiveMagSize(pDef, 'primary');
+    const newRes = getEffectiveReserveMax(pDef, 'primary');
+    // Yükseltme sonrası tüm sahip olunan ana silahların şarjör & yedeğini genişlemiş kapasiteye doldur
+    ammoState.primary.mag = newMag;
+    ammoState.primary.reserve = newRes;
+    for (const [id, st] of Object.entries(primaryAmmoCache)) {
+      const d = WEAPONS[id];
+      if (!d) continue;
+      st.mag = Math.max(st.mag, getEffectiveMagSize(d, 'primary'));
+      st.reserve = Math.max(st.reserve, getEffectiveReserveMax(d, 'primary'));
+    }
+  }
+
+  function addGrenades(amount = 2) {
+    const maxG = getMaxGrenades();
+    grenadeCount = Math.min(maxG, grenadeCount + amount);
     emptyWarningTimer = 0;
   }
 
@@ -1075,17 +1266,18 @@ export function createWeaponSystem({
   }
 
   function addOneMagToActiveWeapon() {
-    const char = getCharacter();
     const order =
       activeSlot === 'secondary' ? ['secondary', 'primary'] : ['primary', 'secondary'];
 
     for (const slot of order) {
-      const def = WEAPONS[char[slot]];
+      const def = getWeaponDef(slot);
       const state = ammoState[slot];
       if (!def || !state) continue;
-      if (state.reserve < def.reserveMax) {
+      const effResMax = getEffectiveReserveMax(def, slot);
+      const effMag = getEffectiveMagSize(def, slot);
+      if (state.reserve < effResMax) {
         const before = state.reserve;
-        state.reserve = Math.min(def.reserveMax, state.reserve + def.magSize);
+        state.reserve = Math.min(effResMax, state.reserve + effMag);
         return {
           added: true,
           weaponName: def.name,
@@ -1097,7 +1289,7 @@ export function createWeaponSystem({
   }
 
   function addOneGrenade() {
-    const maxG = WEAPONS.grenade.startCount;
+    const maxG = getMaxGrenades();
     if (grenadeCount >= maxG) return false;
     grenadeCount += 1;
     emptyWarningTimer = 0;
@@ -1108,10 +1300,13 @@ export function createWeaponSystem({
     update,
     selectCharacter,
     switchSlot,
+    equipPrimaryWeapon,
+    onPrimaryCapacityUpgraded,
     refillAmmoAndGrenades,
     onOverdriveStart,
     addOneMagToActiveWeapon,
     addOneGrenade,
+    addGrenades,
     resetAllEffects,
     dispose,
   };

@@ -329,12 +329,102 @@ function buildGrenade(root, m) {
   return {};
 }
 
+function buildMgl40(root, m) {
+  // Mat siyah + askeri yeşil 6'lı tamburlu 40mm bomba atar
+  addBox(root, 0.056, 0.042, 0.24, m.darkMetal, 0, 0.064, -0.08);
+  addBox(root, 0.052, 0.036, 0.18, m.oliveMetal, 0, 0.018, 0.06);
+  // 6 odacıklı dönen tambur (magazine + drum referansı)
+  const magazine = new THREE.Group();
+  magazine.position.set(0, 0.015, -0.11);
+  addCyl(magazine, 0.064, 0.064, 0.135, 12, m.darkMetal, 0, 0, 0);
+  addCyl(magazine, 0.067, 0.067, 0.016, 12, m.oliveMetal, 0, 0, -0.055);
+  addCyl(magazine, 0.067, 0.067, 0.016, 12, m.oliveMetal, 0, 0, 0.055);
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i * Math.PI * 2) / 6;
+    const rx = Math.cos(a) * 0.038;
+    const ry = Math.sin(a) * 0.038;
+    addCyl(magazine, 0.018, 0.018, 0.142, 8, m.titaniumDark, rx, ry, 0);
+    addCyl(magazine, 0.014, 0.014, 0.012, 8, m.brass, rx, ry, 0.068);
+    addCyl(magazine, 0.014, 0.014, 0.012, 8, m.pinYellow, rx, ry, -0.068);
+  }
+  root.add(magazine);
+
+  // Kalın 40mm namlu + yeşil taktik el kundağı + ön dikey tutamak
+  addCyl(root, 0.025, 0.027, 0.3, 12, m.gunmetal, 0, 0.036, -0.35);
+  addCyl(root, 0.02, 0.02, 0.008, 12, m.boreDark, 0, 0.036, -0.502);
+  addBox(root, 0.058, 0.044, 0.17, m.oliveMetal, 0, 0.032, -0.31);
+  addBox(root, 0.028, 0.095, 0.032, m.polymer, 0, -0.032, -0.32, 0.14, 0, 0);
+
+  // Kabza ve teleskopik dipçik
+  addBox(root, 0.036, 0.105, 0.044, m.polymer, 0, -0.046, 0.08, -0.25, 0, 0);
+  addBox(root, 0.034, 0.024, 0.18, m.darkMetal, 0, 0.028, 0.2);
+  addBox(root, 0.042, 0.11, 0.03, m.oliveMetal, 0, 0.004, 0.285);
+
+  // Yeşil fosforlu geniş reflex bomba nişangâhı (merkez y = 0.108)
+  addBox(root, 0.046, 0.014, 0.08, m.darkMetal, 0, 0.088, -0.06);
+  addBox(root, 0.006, 0.036, 0.055, m.darkMetal, -0.02, 0.108, -0.06);
+  addBox(root, 0.006, 0.036, 0.055, m.darkMetal, 0.02, 0.108, -0.06);
+  addBox(root, 0.046, 0.006, 0.055, m.darkMetal, 0, 0.126, -0.06);
+  addBox(root, 0.034, 0.032, 0.004, m.opticGlass, 0, 0.108, -0.06);
+  addBox(root, 0.0042, 0.0042, 0.0042, m.greenPhosphor, 0, 0.108, -0.06);
+  return { magazine, drum: magazine };
+}
+
+function buildBora12(root, m) {
+  // Kum/haki Türk yapımı ağır sürgülü keskin nişancı gövdesi
+  addBox(root, 0.054, 0.074, 0.34, m.tanPolymer, 0, 0.024, -0.02);
+  addBox(root, 0.056, 0.058, 0.29, m.oliveMetal, 0, 0.03, -0.31);
+  // Sağ sürgü kolu (bolt action)
+  addBox(root, 0.044, 0.012, 0.016, m.chrome, 0.042, 0.04, 0.045, 0, 0, -0.3);
+  addCyl(root, 0.012, 0.012, 0.02, 8, m.darkMetal, 0.064, 0.032, 0.045, 0, 0, Math.PI / 2);
+
+  // Çok uzun ağır yivli namlu + iri çift odalı namlu freni
+  addCyl(root, 0.013, 0.016, 0.44, 10, m.titaniumDark, 0, 0.034, -0.56);
+  addBox(root, 0.038, 0.032, 0.078, m.darkMetal, 0, 0.034, -0.76);
+  addBox(root, 0.041, 0.015, 0.014, m.boreDark, 0, 0.034, -0.745);
+  addBox(root, 0.041, 0.015, 0.014, m.boreDark, 0, 0.034, -0.772);
+  addCyl(root, 0.011, 0.011, 0.006, 8, m.boreDark, 0, 0.034, -0.8);
+
+  // Ağır katlı bipod
+  addCyl(root, 0.0085, 0.0085, 0.18, 6, m.gunmetal, -0.032, -0.008, -0.4);
+  addCyl(root, 0.0085, 0.0085, 0.18, 6, m.gunmetal, 0.032, -0.008, -0.4);
+  addCyl(root, 0.012, 0.012, 0.022, 8, m.polymer, -0.032, -0.008, -0.49);
+  addCyl(root, 0.012, 0.012, 0.022, 8, m.polymer, 0.032, -0.008, -0.49);
+
+  // Kum rengi ayarlanabilir yanaklı ağır dipçik + kabza
+  addBox(root, 0.036, 0.102, 0.044, m.polymer, 0, -0.046, 0.075, -0.24, 0, 0);
+  addBox(root, 0.044, 0.056, 0.22, m.tanPolymer, 0, 0.02, 0.21);
+  addBox(root, 0.046, 0.024, 0.12, m.polymer, 0, 0.058, 0.2);
+  addBox(root, 0.046, 0.115, 0.032, m.darkMetal, 0, -0.002, 0.315);
+
+  // 5'li ağır kutu şarjör
+  const magazine = new THREE.Group();
+  magazine.position.set(0, -0.058, -0.08);
+  addBox(magazine, 0.036, 0.105, 0.078, m.darkMetal, 0, 0, 0, 0.06, 0, 0);
+  addBox(magazine, 0.04, 0.016, 0.082, m.tanPolymer, 0, -0.05, 0);
+  root.add(magazine);
+
+  // Gelişmiş uzun menzil balistik dürbün + lazer mesafe ölçer modülü (merkez y = 0.122)
+  addBox(root, 0.024, 0.052, 0.024, m.darkMetal, 0, 0.086, 0.03);
+  addBox(root, 0.024, 0.052, 0.024, m.darkMetal, 0, 0.086, -0.14);
+  addCyl(root, 0.02, 0.02, 0.28, 12, m.darkMetal, 0, 0.122, -0.06);
+  addCyl(root, 0.028, 0.02, 0.085, 12, m.tanPolymer, 0, 0.122, -0.215);
+  addCyl(root, 0.024, 0.02, 0.058, 12, m.gunmetal, 0, 0.122, 0.095);
+  addCyl(root, 0.02, 0.02, 0.006, 12, m.opticGlass, 0, 0.122, 0.124);
+  addCyl(root, 0.024, 0.024, 0.006, 12, m.opticGlass, 0, 0.122, -0.258);
+  addBox(root, 0.022, 0.018, 0.058, m.oliveMetal, 0, 0.148, -0.14);
+  addBox(root, 0.005, 0.005, 0.004, m.greenPhosphor, 0, 0.148, -0.17);
+  return { magazine };
+}
+
 const BUILDERS = {
   mpt76: buildMpt76,
   utas53: buildUtas53,
   knt76: buildKnt76,
   sar109t: buildSar109t,
   pmt76: buildPmt76,
+  mgl40: buildMgl40,
+  bora12: buildBora12,
   sar9: buildSar9,
   deagle50: buildDeagle50,
   knife: buildKnife,
@@ -377,6 +467,7 @@ export function buildWeaponModel(weaponDef, characterDef) {
     root,
     magazine: parts.magazine || null,
     magRestPos: parts.magazine ? parts.magazine.position.clone() : null,
+    drum: parts.drum || null,
     slide: parts.slide || null,
     slideRestZ: parts.slideRestZ ?? 0,
     pumpForend: parts.pumpForend || null,

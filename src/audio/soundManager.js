@@ -26,6 +26,7 @@ import {
   playTurretDeploySynth,
   playTurretShotSynth,
   playTurretShutdownSynth,
+  playArmoryPurchaseSynth,
 } from './combatSynth.js';
 
 export const SOUND_CATALOG = [
@@ -915,6 +916,10 @@ export function createSoundManager() {
     playTurretShutdown: () => {
       const b = ensureContext();
       if (b) playTurretShutdownSynth(b);
+    },
+    playArmoryPurchase: () => {
+      const b = ensureContext();
+      if (b) playArmoryPurchaseSynth(b);
     },
     getSoundStatus,
     selectWeaponCandidate,

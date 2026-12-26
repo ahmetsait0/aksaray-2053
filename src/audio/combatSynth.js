@@ -621,3 +621,42 @@ export function playTurretShutdownSynth(bus) {
     wetAmount: 0.28,
   });
 }
+
+export function playArmoryPurchaseSynth(bus) {
+  const t = bus.ctx.currentTime;
+  // Tok askeri silah kasası kilit klik + mekanik sürgü + onay tınısı
+  bus.tone(t, {
+    type: 'triangle',
+    freqStart: 210,
+    freqEnd: 88,
+    duration: 0.085,
+    gainPeak: 0.32,
+    wetAmount: 0.16,
+  });
+  bus.noiseBurst(t + 0.02, {
+    buffer: bus.whiteNoise,
+    duration: 0.06,
+    filterType: 'bandpass',
+    freqStart: 2400,
+    freqEnd: 1150,
+    q: 2.8,
+    gainPeak: 0.22,
+    wetAmount: 0.18,
+  });
+  bus.tone(t + 0.075, {
+    type: 'triangle',
+    freqStart: 660,
+    freqEnd: 990,
+    duration: 0.09,
+    gainPeak: 0.16,
+    wetAmount: 0.18,
+  });
+  bus.tone(t + 0.145, {
+    type: 'sine',
+    freqStart: 990,
+    freqEnd: 1320,
+    duration: 0.12,
+    gainPeak: 0.15,
+    wetAmount: 0.2,
+  });
+}

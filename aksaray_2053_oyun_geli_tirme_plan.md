@@ -67,7 +67,7 @@ Her karakter **4 slot** (`[1]` Ana Silah, `[2]` Tabanca, `[3]` Komando Bıçağ�
 ### Faz 4: Taktik Derinlik, Savunma Mekaniği, Yetenekler & Boss *(AKTİF FAZ — `faz4_antigravity_promptlari.md`)*
 * [x] **4.1:** Karakol kapı/pencere barikatlarını ve **gizli altgeçit bakım kapağı kilidini** inşa/tamir etme mekaniği (zombilerin barikatları kırması + `[F]` basılı tutarak tamir).
 * [x] **4.2:** 5 Uzman Çavuş'un sınıf pasifleri ve `[Q]` aktif taktik yetenekleri (otomatik nöbetçi taret, taktik işaret fişeği, termal tarama, şok darbesi, taarruz dopingi).
-* [ ] **4.3:** Karakol **Cephanelik Marketi** (puan harcayarak silah yükseltme, ağır zırh/bomba alma ve 2 yeni özel ağır silah açma: **MGL-40 Bomba Atar** & **Bora-12 Ağır Sniper**).
+* [x] **4.3:** Karakol **Cephanelik Marketi** (puan harcayarak silah yükseltme, ağır zırh/bomba alma ve 2 yeni özel ağır silah açma: **MGL-40 Bomba Atar** & **Bora-12 Ağır Sniper**).
 * [ ] **4.4:** Her 5. Dalgada **Yoğun Kıyamet Sisi + Bölge Lideri Boss ("Aksaray Golyatı")** savaşı ve **Altgeçit İçi Riskli İkmal Sandığı** etkinliği.
 * [ ] **4.5:** Faz 4 dengeleme, `gameState` Co-op uyumluluk denetimi ve 60 FPS final kilidi.
 

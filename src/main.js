@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import './ui/hud.css';
 import './ui/characterSelect.css';
+import './ui/armoryShop.css';
 import { createGameState } from './core/gameState.js';
 import { createEngine } from './core/engine.js';
 import { loadSavedQuality } from './core/atmosphere.js';
@@ -21,6 +22,7 @@ import { createWeaponSystem } from './weapons/weaponSystem.js';
 import { createHud } from './ui/hud.js';
 import { createCharacterSelect } from './ui/characterSelect.js';
 import { createSoundPanel } from './ui/soundPanel.js';
+import { createArmoryShop } from './ui/armoryShop.js';
 
 const container = document.getElementById('app');
 const gameState = createGameState();
@@ -78,6 +80,7 @@ let abilityManager = null;
 let hud = null;
 let charSelect = null;
 let soundPanel = null;
+let armoryShop = null;
 
 function enterGameOver() {
   if (gameState.phase === 'gameover') return;
@@ -86,6 +89,7 @@ function enterGameOver() {
   ambientManager.setActive(false);
   radioManager.stop();
   soundPanel?.close();
+  armoryShop?.close({ resumePointer: false });
   if (document.pointerLockElement) {
     document.exitPointerLock?.();
   }
@@ -203,6 +207,9 @@ function handleInteract() {
       p.armor = Math.min(p.maxArmor || 50, p.armor + 25);
       soundManager.playSupplyPickup();
       pushKillFeed('İKMAL: +50 HP / +25 AP Yenilendi', 'supply');
+    },
+    onOpenArmory: () => {
+      armoryShop?.open();
     },
   });
   if (!wasHatchOpen && gameState.world.hatchOpen) {
@@ -351,11 +358,33 @@ soundPanel = createSoundPanel({
   onVolumeChange: setMasterVolume,
 });
 
+armoryShop = createArmoryShop({
+  gameState,
+  weaponSystem,
+  world,
+  soundManager,
+  onCloseAndResume: () => {
+    fpsController.lock();
+    setTimeout(() => {
+      if (
+        gameState.phase === 'playing' &&
+        !gameState.isLocked &&
+        !armoryShop.isOpen() &&
+        !soundPanel.isOpen()
+      ) {
+        hud?.setLocked(false);
+      }
+    }, 180);
+  },
+  onNotifyFeed: pushKillFeed,
+});
+
 function returnToCharacterSelect() {
   if (document.pointerLockElement) {
     document.exitPointerLock?.();
   }
   soundPanel.close();
+  armoryShop.close({ resumePointer: false });
   ambientManager.setActive(false);
   radioManager.reset();
   zombieManager.clear();
@@ -400,6 +429,7 @@ function startMatch(charIndex) {
   }
 
   soundPanel.close();
+  armoryShop.close({ resumePointer: false });
   zombieManager.clear();
   lootDrops.clear();
   weaponSystem.resetAllEffects();
@@ -453,6 +483,13 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (gameState.phase !== 'playing') return;
+  if (armoryShop?.isOpen()) {
+    if ((e.code === 'Escape' || e.code === 'KeyF') && !e.repeat && armoryShop.canCloseByKey()) {
+      e.preventDefault();
+      armoryShop.close({ resumePointer: true });
+    }
+    return;
+  }
   if (e.code === 'KeyM' && !e.repeat) {
     e.preventDefault();
     soundPanel.toggle();
@@ -472,7 +509,12 @@ engine.precompile();
 hud.setMenuMode(true);
 
 engine.renderer.domElement.addEventListener('click', () => {
-  if (gameState.phase === 'playing' && !gameState.isLocked && !soundPanel.isOpen()) {
+  if (
+    gameState.phase === 'playing' &&
+    !gameState.isLocked &&
+    !soundPanel.isOpen() &&
+    !armoryShop?.isOpen()
+  ) {
     fpsController.lock();
   }
 });

@@ -439,6 +439,20 @@ export function buildBarricades(scene, materials, gameState, { maxAnisotropy = 8
     }
   }
 
+  function repairAll() {
+    for (let i = 0; i < list.length; i += 1) {
+      const e = list[i];
+      const st = gameState.barricades[e.id];
+      st.hp = st.maxHp;
+      st.stage = 4;
+      st.underAttack = false;
+      st.breached = false;
+      e.underAttackTimer = 0;
+      e.repairFlashTimer = 0.25;
+      applyVisualStage(e);
+    }
+  }
+
   function reset() {
     for (let i = 0; i < list.length; i += 1) {
       const e = list[i];
@@ -464,6 +478,7 @@ export function buildBarricades(scene, materials, gameState, { maxAnisotropy = 8
     getZombieDoorColliders,
     damageBarricade,
     repairBarricade,
+    repairAll,
     findLookedTarget,
     update,
     reset,

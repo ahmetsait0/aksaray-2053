@@ -29,6 +29,45 @@ function createMilitaryLabelTexture(bg, border, textColor, line1, line2) {
   return tex;
 }
 
+function createArmoryScreenTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 160;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#071a12';
+  ctx.fillRect(0, 0, 256, 160);
+
+  ctx.strokeStyle = '#38ff85';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(6, 6, 244, 148);
+
+  // Tarama çizgileri
+  ctx.fillStyle = 'rgba(56, 255, 133, 0.08)';
+  for (let y = 12; y < 148; y += 8) {
+    ctx.fillRect(10, y, 236, 3);
+  }
+
+  ctx.fillStyle = '#5cff9d';
+  ctx.font = 'bold 19px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('CEPHANELIK TERMINALI', 128, 38);
+
+  ctx.fillStyle = '#c9ffe0';
+  ctx.font = 'bold 14px monospace';
+  ctx.fillText('YUKSELTME • IKMAL', 128, 72);
+  ctx.fillStyle = '#f5c75c';
+  ctx.fillText('MGL-40  |  BORA-12', 128, 102);
+
+  ctx.fillStyle = '#3cff7a';
+  ctx.font = 'bold 15px monospace';
+  ctx.fillText('[F] MARKETE ERIS', 128, 134);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export function buildSupplyStations(scene, materials, colliders, gameState) {
   const floorY = 0.22;
   const group = new THREE.Group();
@@ -171,8 +210,107 @@ export function buildSupplyStations(scene, materials, colliders, gameState) {
 
   group.add(medKit);
 
+  // 3. Cephanelik Terminali (Komuta masasının hemen doğusu: yeşil ekranlı askeri laptop + silah kasaları)
+  const armoryPos = new THREE.Vector3(-2.15, floorY, 3.15);
+  const armoryGroup = new THREE.Group();
+  armoryGroup.position.copy(armoryPos);
+
+  const gunmetalMat = new THREE.MeshStandardMaterial({
+    color: 0x222830,
+    roughness: 0.45,
+    metalness: 0.7,
+  });
+  const armoryCrateBot = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.46, 0.62), crateMat);
+  armoryCrateBot.position.y = 0.23;
+  armoryCrateBot.castShadow = true;
+  armoryCrateBot.receiveShadow = true;
+  armoryGroup.add(armoryCrateBot);
+
+  const armoryCrateTop = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.4, 0.56), gunmetalMat);
+  armoryCrateTop.position.y = 0.66;
+  armoryCrateTop.castShadow = true;
+  armoryCrateTop.receiveShadow = true;
+  armoryGroup.add(armoryCrateTop);
+
+  const armoryBand = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.06, 0.64), stripeMat);
+  armoryBand.position.y = 0.36;
+  armoryGroup.add(armoryBand);
+
+  const armoryFrontTex = createMilitaryLabelTexture(
+    '#1c2420',
+    '#3cff7a',
+    '#8affb4',
+    'CEPHANELIK',
+    'SILAH & YUKSELTME'
+  );
+  const armoryFrontPlate = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.68, 0.24),
+    new THREE.MeshStandardMaterial({ map: armoryFrontTex, roughness: 0.5 })
+  );
+  armoryFrontPlate.position.set(0, 0.66, -0.285);
+  armoryFrontPlate.rotation.y = Math.PI;
+  armoryGroup.add(armoryFrontPlate);
+
+  // Askeri Dizüstü Bilgisayar (Kuzeye / karakol merkezine dönük)
+  const laptopGroup = new THREE.Group();
+  laptopGroup.position.set(0, 0.87, 0.02);
+  laptopGroup.rotation.y = Math.PI; // Ekran -Z yönüne (merkeze) bakar
+
+  const laptopBase = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.04, 0.34), gunmetalMat);
+  laptopBase.castShadow = true;
+  laptopGroup.add(laptopBase);
+
+  const keyDeck = new THREE.Mesh(
+    new THREE.BoxGeometry(0.38, 0.01, 0.22),
+    materials.darkBuilding
+  );
+  keyDeck.position.set(0, 0.022, 0.03);
+  laptopGroup.add(keyDeck);
+
+  const screenLid = new THREE.Group();
+  screenLid.position.set(0, 0.02, -0.155);
+  screenLid.rotation.x = -0.32;
+  const lidBack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.31, 0.026), gunmetalMat);
+  lidBack.position.set(0, 0.155, 0);
+  lidBack.castShadow = true;
+  screenLid.add(lidBack);
+
+  const screenTex = createArmoryScreenTexture();
+  const armoryScreenMat = new THREE.MeshStandardMaterial({
+    map: screenTex,
+    emissive: 0x2eff7c,
+    emissiveMap: screenTex,
+    emissiveIntensity: 1.55,
+    roughness: 0.22,
+  });
+  const screenFace = new THREE.Mesh(new THREE.PlaneGeometry(0.41, 0.26), armoryScreenMat);
+  screenFace.position.set(0, 0.155, 0.015);
+  screenLid.add(screenFace);
+  laptopGroup.add(screenLid);
+  armoryGroup.add(laptopGroup);
+
+  const armoryLedMat = new THREE.MeshStandardMaterial({
+    color: 0x3cff7a,
+    emissive: 0x2cff70,
+    emissiveIntensity: 2.5,
+  });
+  const armoryLed = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.045, 0.04), armoryLedMat);
+  armoryLed.position.set(-0.32, 0.89, -0.22);
+  armoryGroup.add(armoryLed);
+
+  group.add(armoryGroup);
+  colliders.push({
+    minX: -2.62,
+    maxX: -1.68,
+    minY: floorY,
+    maxY: floorY + 1.05,
+    minZ: 2.82,
+    maxZ: 3.48,
+  });
+
   const ammoTarget = new THREE.Vector3(ammoPos.x, ammoPos.y + 0.55, ammoPos.z);
   const medTarget = new THREE.Vector3(medPos.x, medPos.y + 0.18, medPos.z);
+  const armoryTarget = new THREE.Vector3(armoryPos.x, armoryPos.y + 0.98, armoryPos.z);
   const camDir = new THREE.Vector3();
   const toTarget = new THREE.Vector3();
 
@@ -198,6 +336,9 @@ export function buildSupplyStations(scene, materials, colliders, gameState) {
     medReadyMat.color.setHex(medOk ? 0x3cff7a : 0xe59228);
     medReadyMat.emissive.setHex(medOk ? 0x28e066 : 0x804a10);
     medReadyMat.emissiveIntensity = medOk ? pulse : 0.45;
+
+    armoryScreenMat.emissiveIntensity = 1.35 + Math.sin(pulseTime * 3.4) * 0.28;
+    armoryLedMat.emissiveIntensity = pulse;
   }
 
   function findLookedStation(camera, playerPos) {
@@ -205,6 +346,7 @@ export function buildSupplyStations(scene, materials, colliders, gameState) {
     camera.getWorldDirection(camDir);
 
     const candidates = [
+      { id: 'armory', target: armoryTarget },
       { id: 'ammo', target: ammoTarget },
       { id: 'med', target: medTarget },
     ];
@@ -229,6 +371,11 @@ export function buildSupplyStations(scene, materials, colliders, gameState) {
     const station = findLookedStation(camera, playerPos);
     if (!station) return null;
 
+    if (station === 'armory') {
+      const score = gameState.stats?.score ?? 0;
+      return `[F] Cephanelik Marketini Aç (Mevcut Puan: ${score})`;
+    }
+
     if (station === 'ammo') {
       if (isAmmoAvailable()) {
         return '[F] Mühimmat ve Bomba Yenile';
@@ -244,6 +391,11 @@ export function buildSupplyStations(scene, materials, colliders, gameState) {
   function interact(camera, playerPos, handlers = {}) {
     const station = findLookedStation(camera, playerPos);
     if (!station) return false;
+
+    if (station === 'armory') {
+      handlers.onOpenArmory?.();
+      return true;
+    }
 
     const waveNum = gameState.wave?.number ?? 1;
     if (station === 'ammo') {

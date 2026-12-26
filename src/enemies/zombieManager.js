@@ -301,6 +301,7 @@ export function createZombieManager({
       staggerDuration = 0,
       isMelee = false,
       isExplosion = false,
+      armorBonusMult = 1.0,
     } = {}
   ) {
     const z = zombies.get(zombieId);
@@ -313,9 +314,11 @@ export function createZombieManager({
     );
     const hsBonus = isHeadshot ? (gameState.player.headshotBonusMult ?? 1.0) : 1.0;
     const thermalBonus = gameState.world.thermalScanActive ? 1.3 : 1.0;
+    const armoredTargetMult =
+      z.type.id === 'armored' || z.type.isBoss ? armorBonusMult : 1.0;
     const finalDamage = isHeadshot
-      ? Math.round(rawDamage * z.type.headshotMult * hsBonus * thermalBonus)
-      : Math.round(rawDamage * thermalBonus);
+      ? Math.round(rawDamage * z.type.headshotMult * hsBonus * thermalBonus * armoredTargetMult)
+      : Math.round(rawDamage * thermalBonus * armoredTargetMult);
     z.hp = Math.max(0, z.hp - finalDamage);
 
     if (hitPoint && hitNormal) {

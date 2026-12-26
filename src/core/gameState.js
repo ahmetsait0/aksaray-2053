@@ -86,6 +86,8 @@ export function createGameState() {
         isReloading: false,
         reloadProgress: 0,
         isScoped: false,
+        scopeType: null,
+        scopeRangeMeters: null,
         adsBlend: 0,
         adsSpeed: 13,
         spread: 0.016,
@@ -160,6 +162,18 @@ export function createGameState() {
       headshots: 0,
       score: 0,
       grenadeMultiKills: 0,
+    },
+    armory: {
+      isOpen: false,
+      ownedPrimaryIds: ['mpt76'],
+      equippedPrimaryId: 'mpt76',
+      upgrades: {
+        damage: 0,
+        capacity: 0,
+        handling: 0,
+      },
+      extraGrenadeCapacity: 0,
+      armorUpgradesBought: 0,
     },
     ui: {
       interactPrompt: null,

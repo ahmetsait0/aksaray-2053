@@ -464,6 +464,19 @@ export function buildSecretHatch(scene, materials, colliders, gameState) {
     }
   }
 
+  function repairFull() {
+    const hs = getHatchState();
+    if (hs) {
+      hs.hp = hs.maxHp;
+      hs.stage = 4;
+      hs.underAttack = false;
+      hs.breached = false;
+    }
+    gameState.world.hatchOpen = false;
+    underAttackTimer = 0;
+    lidShakeTimer = 0;
+  }
+
   function reset() {
     const hs = getHatchState();
     if (hs) {
@@ -495,6 +508,7 @@ export function buildSecretHatch(scene, materials, colliders, gameState) {
     interact,
     damageHatchLock,
     repairHatchLock,
+    repairFull,
     isInsideOpenShaft,
     ladderVolume: {
       minX,

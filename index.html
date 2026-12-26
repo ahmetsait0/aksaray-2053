@@ -221,6 +221,10 @@
           <span class="scope-line-h"></span>
           <span class="scope-line-v"></span>
           <span class="scope-dot"></span>
+          <div id="scope-telemetry" class="scope-telemetry is-hidden">
+            <span class="scope-model-tag">BORA-12 • DELİCİ x3</span>
+            <span id="scope-range-val" class="scope-range-val">MESAFE: --- m</span>
+          </div>
         </div>
       </div>
 
@@ -438,6 +442,54 @@
         <button id="gameover-menu-btn" class="overlay-btn-secondary" type="button">
           KARAKTER SEÇİMİNE DÖN
         </button>
+      </div>
+    </div>
+
+    <div id="armory-modal" class="is-hidden" role="dialog" aria-modal="true" aria-labelledby="armory-title">
+      <div class="armory-panel hud-panel">
+        <header class="armory-header">
+          <div>
+            <div class="hud-tag">KARAKOL CEPHANELİK TERMİNALİ</div>
+            <h2 id="armory-title" class="armory-title">TAKTİK İKMAL & SİLAH MARKETİ</h2>
+          </div>
+          <div class="armory-header-right">
+            <div class="armory-badge-pill">
+              <span>ANA SİLAH:</span>
+              <strong id="armory-active-primary">MPT-76</strong>
+            </div>
+            <div class="armory-badge-pill armory-score-pill">
+              <span>MEVCUT PUAN:</span>
+              <strong id="armory-score">0 P</strong>
+            </div>
+            <button id="armory-close-btn" class="armory-close-btn" type="button">
+              KAPAT [F / ESC]
+            </button>
+          </div>
+        </header>
+
+        <div id="armory-toast" class="is-hidden" role="status"></div>
+
+        <section class="armory-section">
+          <div class="armory-section-title">
+            <span>A) AKTİF ANA SİLAH YÜKSELTMELERİ (KALICI • MAKS SEVİYE 3)</span>
+          </div>
+          <div id="armory-upgrades-grid" class="armory-grid-3"></div>
+        </section>
+
+        <section class="armory-section">
+          <div class="armory-section-title">
+            <span>B) TAKTİK İKMAL VE KARAKOL SAVUNMA DESTEĞİ</span>
+          </div>
+          <div id="armory-supplies-grid" class="armory-grid-2"></div>
+        </section>
+
+        <section class="armory-section">
+          <div class="armory-section-title">
+            <span>C) ÖZEL AĞIR SİLAHLAR (SAHİP OLUNAN SİLAHLAR ARASINDA ÜCRETSİZ GEÇİŞ)</span>
+          </div>
+          <div id="armory-owned-bar" class="armory-owned-bar"></div>
+          <div id="armory-weapons-grid" class="armory-grid-2"></div>
+        </section>
       </div>
     </div>
 

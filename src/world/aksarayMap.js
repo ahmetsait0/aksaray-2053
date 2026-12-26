@@ -124,6 +124,11 @@ export function createAksarayMap(scene, gameState, { maxAnisotropy = 8 } = {}) {
     return secretHatch.interact(camera, playerPos);
   }
 
+  function repairAllDefenses() {
+    barricades.repairAll?.();
+    secretHatch.repairFull?.();
+  }
+
   function resetWorld() {
     gameState.world.hatchOpen = false;
     secretHatch.reset();
@@ -140,6 +145,7 @@ export function createAksarayMap(scene, gameState, { maxAnisotropy = 8 } = {}) {
     getInteractPrompt,
     interact,
     resetSupplyStations: supplyStations.resetForWave,
+    repairAllDefenses,
     resetWorld,
     barricades,
     secretHatch,

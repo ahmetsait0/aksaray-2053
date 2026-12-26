@@ -8,6 +8,8 @@ export const WEAPON_SILHOUETTES = {
   knt76: `<svg viewBox="0 0 120 40" fill="currentColor"><path d="M4 17h20l6-3h44v2h42v3H74v3H61l-2 9h-7l2-9H41l-4 10h-7l3-10H20l-4 7H4z"/><rect x="38" y="6" width="32" height="5" rx="2"/><rect x="48" y="11" width="4" height="3"/><rect x="60" y="11" width="4" height="3"/></svg>`,
   sar109t: `<svg viewBox="0 0 120 40" fill="currentColor"><path d="M16 14h18l4-3h36l4 3h22v4H76v3H64l-4 15h-6l3-15H46l-4 11h-7l3-11H24l-4 6h-4z"/><rect x="46" y="7" width="12" height="3"/></svg>`,
   pmt76: `<svg viewBox="0 0 120 40" fill="currentColor"><path d="M6 15h22l5-4h44v3h37v4H77v3H68v13H46V21H34l-4 10h-7l3-10H18l-4 7H6z"/><rect x="49" y="23" width="16" height="9" fill="rgba(229,169,60,0.45)"/></svg>`,
+  mgl40: `<svg viewBox="0 0 120 40" fill="currentColor"><path d="M12 16h24l4-4h16v-3h20v3h30v7H76v3H54v-3H40l-4 11h-7l3-11H22l-4 7h-6z"/><circle cx="64" cy="21" r="9" fill="rgba(72,220,120,0.42)" stroke="currentColor" stroke-width="2"/></svg>`,
+  bora12: `<svg viewBox="0 0 120 40" fill="currentColor"><path d="M2 18h20l6-4h46v2h44v3H74v3H60l-2 9h-7l2-9H40l-4 10h-7l3-10H18l-4 7H2z"/><rect x="34" y="5" width="38" height="6" rx="2"/><rect x="46" y="11" width="4" height="3"/><rect x="60" y="11" width="4" height="3"/><rect x="112" y="14" width="6" height="7"/></svg>`,
   sar9: `<svg viewBox="0 0 120 40" fill="currentColor"><path d="M32 10h54v10H60l-3 5H50l-6 13H32l6-17h-6z"/></svg>`,
   deagle50: `<svg viewBox="0 0 120 40" fill="currentColor"><path d="M26 8h68v12H62l-3 5h-8l-6 13H31l7-18h-12z"/></svg>`,
   knife: `<svg viewBox="0 0 120 40" fill="currentColor"><path d="M18 18h28v6H18zM46 13h5v16h-5zM51 15h42l16 5-16 4H51z"/></svg>`,

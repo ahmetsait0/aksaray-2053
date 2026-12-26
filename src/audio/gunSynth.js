@@ -150,6 +150,22 @@ const GUN_PROFILES = {
     tail: { freqStart: 2600, freqEnd: 200, q: 0.62, duration: 0.3, gain: 0.54, wet: 0.78 },
     shell: 'brass',
   },
+  launcher: {
+    // MGL-40: Derin pnömatik "THOOMP!" 40mm bomba atar tüp çıkışı
+    crack: { freqStart: 1180, freqEnd: 360, q: 1.4, duration: 0.032, gain: 0.44 },
+    thump: { type: 'sine', freqStart: 148, freqEnd: 46, duration: 0.22, gain: 0.78 },
+    bolt: { delay: 0.045, freqStart: 1450, freqEnd: 620, q: 2.2, duration: 0.045, gain: 0.16 },
+    tail: { freqStart: 920, freqEnd: 155, q: 0.85, duration: 0.24, gain: 0.42, wet: 0.58 },
+    shell: 'none',
+  },
+  heavy_sniper: {
+    // BORA-12: Gök gürültüsü gibi ağır keskin nişancı patlaması + uzun yankı
+    crack: { freqStart: 4600, freqEnd: 1400, q: 0.75, duration: 0.026, gain: 0.8 },
+    thump: { type: 'sawtooth', freqStart: 158, freqEnd: 24, duration: 0.32, gain: 0.78 },
+    bolt: { delay: 0.034, freqStart: 2950, freqEnd: 1200, q: 2.8, duration: 0.044, gain: 0.24 },
+    tail: { freqStart: 3500, freqEnd: 170, q: 0.55, duration: 0.48, gain: 0.66, wet: 0.92 },
+    shell: 'brass',
+  },
 };
 
 export function playSynthesizedGunshot(bus, profileName) {
@@ -225,5 +241,7 @@ export function playSynthesizedGunshot(bus, profileName) {
   if (p.hasPump) {
     playPumpCycle(bus, t);
   }
-  playShellDrop(bus, t, p.shell === 'shotgun');
+  if (p.shell !== 'none') {
+    playShellDrop(bus, t, p.shell === 'shotgun');
+  }
 }

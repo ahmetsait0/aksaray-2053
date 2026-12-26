@@ -15,6 +15,7 @@ export function createGrenadeManager({
   world,
   gameState,
   audio,
+  zombieManager,
   onExplode,
   onPlayerDamage,
 }) {
@@ -78,6 +79,8 @@ export function createGrenadeManager({
       radius: 6,
       damage: 185,
       selfDamageScale: 0.25,
+      detonateOnImpact: false,
+      sourceName: 'El Bombası',
     });
   }
   let grenadeCursor = 0;
@@ -179,11 +182,36 @@ export function createGrenadeManager({
     g.radius = weaponDef.radius;
     g.damage = weaponDef.damage;
     g.selfDamageScale = weaponDef.selfDamageScale;
+    g.detonateOnImpact = false;
+    g.sourceName = 'El Bombası';
+    g.meshGroup.scale.setScalar(1);
     g.spin.set(
       (Math.random() - 0.5) * 14,
       (Math.random() - 0.5) * 14,
       (Math.random() - 0.5) * 14
     );
+  }
+
+  function launch40mm(origin, direction, cfg) {
+    const g = grenadePool[grenadeCursor];
+    grenadeCursor = (grenadeCursor + 1) % MAX_GRENADES;
+
+    g.active = true;
+    g.pos.copy(origin);
+    g.meshGroup.rotation.set(0, 0, 0);
+    g.meshGroup.scale.setScalar(0.82);
+    g.meshGroup.visible = true;
+    g.blink.visible = true;
+
+    g.vel.copy(direction).normalize().multiplyScalar(cfg.speed ?? 28);
+    g.vel.y += cfg.upBoost ?? 2.8;
+    g.fuse = 4.5;
+    g.radius = cfg.radius ?? 4.5;
+    g.damage = cfg.damage ?? 210;
+    g.selfDamageScale = cfg.selfDamageScale ?? 0.35;
+    g.detonateOnImpact = true;
+    g.sourceName = cfg.sourceName || 'MGL-40';
+    g.spin.set(16, 6, 12);
   }
 
   function applyExplosionDamage(origin, radius, maxDamage, selfDamageScale) {
@@ -286,11 +314,12 @@ export function createGrenadeManager({
       radius: nade.radius,
       maxDamage: nade.damage,
       shake,
+      sourceName: nade.sourceName || 'El Bombası',
     });
   }
 
   function stepGrenadePhysics(nade, dt) {
-    const subSteps = 3;
+    const subSteps = nade.detonateOnImpact ? 5 : 3;
     const subDt = dt / subSteps;
 
     for (let s = 0; s < subSteps; s += 1) {
@@ -298,9 +327,27 @@ export function createGrenadeManager({
       nade.vel.y += GRAVITY * subDt;
       nade.pos.addScaledVector(nade.vel, subDt);
 
+      // MGL-40 40mm mermisi zombiye doğrudan çarpınca havada anında patlasın
+      if (nade.detonateOnImpact && zombieManager?.getActiveZombies) {
+        const list = zombieManager.getActiveZombies();
+        for (let zi = 0; zi < list.length; zi += 1) {
+          const z = list[zi];
+          if (!z || z.hp <= 0) continue;
+          const topY = z.pos.y + 1.8 * (z.type?.scale ?? 1);
+          if (nade.pos.y < z.pos.y - 0.1 || nade.pos.y > topY + 0.1) continue;
+          const dx = nade.pos.x - z.pos.x;
+          const dz = nade.pos.z - z.pos.z;
+          const hitR = (z.type?.radius ?? 0.38) + 0.24;
+          if (dx * dx + dz * dz <= hitR * hitR) {
+            return true;
+          }
+        }
+      }
+
       const floorY = world.groundHeightAt(nade.pos.x, nade.pos.z, prevY);
       if (nade.pos.y - NADE_RADIUS <= floorY) {
         nade.pos.y = floorY + NADE_RADIUS;
+        if (nade.detonateOnImpact) return true;
         if (nade.vel.y < -1.5) audio.playGrenadeBounce(Math.abs(nade.vel.y));
         nade.vel.y = Math.abs(nade.vel.y) > 1.2 ? -nade.vel.y * 0.42 : 0;
         nade.vel.x *= 0.72;
@@ -318,6 +365,8 @@ export function createGrenadeManager({
         ) {
           continue;
         }
+
+        if (nade.detonateOnImpact) return true;
 
         const dxMin = Math.abs(nade.pos.x + NADE_RADIUS - c.minX);
         const dxMax = Math.abs(c.maxX - (nade.pos.x - NADE_RADIUS));
@@ -356,16 +405,20 @@ export function createGrenadeManager({
       const b = world.bounds;
       if (nade.pos.x < b.minX + NADE_RADIUS) {
         nade.pos.x = b.minX + NADE_RADIUS;
+        if (nade.detonateOnImpact) return true;
         nade.vel.x = Math.abs(nade.vel.x) * 0.5;
       } else if (nade.pos.x > b.maxX - NADE_RADIUS) {
         nade.pos.x = b.maxX - NADE_RADIUS;
+        if (nade.detonateOnImpact) return true;
         nade.vel.x = -Math.abs(nade.vel.x) * 0.5;
       }
       if (nade.pos.z < b.minZ + NADE_RADIUS) {
         nade.pos.z = b.minZ + NADE_RADIUS;
+        if (nade.detonateOnImpact) return true;
         nade.vel.z = Math.abs(nade.vel.z) * 0.5;
       } else if (nade.pos.z > b.maxZ - NADE_RADIUS) {
         nade.pos.z = b.maxZ - NADE_RADIUS;
+        if (nade.detonateOnImpact) return true;
         nade.vel.z = -Math.abs(nade.vel.z) * 0.5;
       }
     }
@@ -375,6 +428,7 @@ export function createGrenadeManager({
       nade.meshGroup.rotation.y += nade.spin.y * dt;
       nade.meshGroup.rotation.z += nade.spin.z * dt;
     }
+    return false;
   }
 
   function update(dt) {
@@ -390,13 +444,15 @@ export function createGrenadeManager({
       const nade = grenadePool[i];
       if (!nade.active) continue;
       nade.fuse -= dt;
-      stepGrenadePhysics(nade, dt);
+      const impacted = stepGrenadePhysics(nade, dt);
 
-      if (nade.fuse <= 0.85) {
-        nade.blink.visible = Math.floor(nade.fuse * 14) % 2 === 0;
-      }
-      if (nade.fuse <= 0) {
+      if (impacted || nade.fuse <= 0) {
         detonate(nade);
+        continue;
+      }
+
+      if (!nade.detonateOnImpact && nade.fuse <= 0.85) {
+        nade.blink.visible = Math.floor(nade.fuse * 14) % 2 === 0;
       }
     }
 
@@ -474,6 +530,7 @@ export function createGrenadeManager({
 
   return {
     throwGrenade,
+    launch40mm,
     update,
     clear,
     dispose,

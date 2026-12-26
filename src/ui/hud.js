@@ -93,6 +93,8 @@ export function createHud({
 
   const crosshairEl = document.getElementById('crosshair');
   const scopeEl = document.getElementById('sniper-scope');
+  const scopeTelemetryEl = document.getElementById('scope-telemetry');
+  const scopeRangeValEl = document.getElementById('scope-range-val');
   const interactEl = document.getElementById('interact-prompt');
   const repairWidgetEl = document.getElementById('repair-widget');
   const repairRingFillEl = document.getElementById('repair-ring-fill');
@@ -310,7 +312,8 @@ export function createHud({
   function setLocked(locked) {
     hudEl.classList.toggle('is-locked', locked);
     if (!menuMode) {
-      const showPause = gameState.phase === 'playing' && !locked;
+      const armoryOpen = Boolean(gameState.armory?.isOpen);
+      const showPause = gameState.phase === 'playing' && !locked && !armoryOpen;
       if (showPause) syncSettingsUI();
       overlayEl.classList.toggle('is-hidden', !showPause);
       gameOverEl?.classList.toggle('is-hidden', gameState.phase !== 'gameover');
@@ -662,8 +665,20 @@ export function createHud({
     slotMeleeEl.classList.toggle('is-active', w.activeSlot === 'melee');
     slotGrenadeEl.classList.toggle('is-active', w.activeSlot === 'grenade');
 
-    // Dinamik nişangâh ve KNT-76 dürbün katmanı
-    scopeEl.classList.toggle('is-active', Boolean(w.isScoped && gameState.isLocked));
+    // Dinamik nişangâh ve KNT-76 / BORA-12 dürbün katmanı
+    const scopedActive = Boolean(w.isScoped && gameState.isLocked);
+    const isBoraScope = scopedActive && w.scopeType === 'bora12';
+    scopeEl.classList.toggle('is-active', scopedActive);
+    scopeEl.classList.toggle('is-bora12', isBoraScope);
+    if (scopeTelemetryEl) {
+      scopeTelemetryEl.classList.toggle('is-hidden', !isBoraScope);
+    }
+    if (isBoraScope && scopeRangeValEl) {
+      scopeRangeValEl.textContent =
+        w.scopeRangeMeters !== null && w.scopeRangeMeters !== undefined
+          ? `MESAFE: ${w.scopeRangeMeters} m`
+          : 'MESAFE: >250 m';
+    }
 
     const hideCrosshair = w.adsBlend > 0.35 || w.isScoped;
     crosshairEl.classList.toggle('is-hidden-ads', hideCrosshair);
