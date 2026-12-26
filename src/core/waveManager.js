@@ -7,6 +7,7 @@
 export function createWaveManager({
   gameState,
   zombieManager,
+  bossManager,
   onWaveStart,
   onWaveCleared,
 }) {
@@ -63,19 +64,27 @@ export function createWaveManager({
     spawnInterval = cfg.interval;
     currentWeights = cfg.weights;
 
+    const isBossWave = waveNum > 0 && waveNum % 5 === 0;
     const w = gameState.wave;
     w.number = waveNum;
     w.state = 'active';
     w.totalToSpawn = cfg.totalToSpawn;
     w.spawned = 0;
-    w.remaining = cfg.totalToSpawn;
+    w.remaining = cfg.totalToSpawn + (isBossWave ? 1 : 0);
     w.intermissionTimer = 0;
-    w.bannerText = `DALGA ${waveNum} BAŞLADI`;
-    w.bannerSub =
-      waveNum >= 3
+    w.bannerText = isBossWave
+      ? `DALGA ${waveNum} — BÖLGE LİDERİ SALDIRISI!`
+      : `DALGA ${waveNum} BAŞLADI`;
+    w.bannerSub = isBossWave
+      ? 'AKSARAY GOLYATI KAVŞAĞA GİRDİ! Kafasına ve parlayan omuz çekirdeklerine nişan al!'
+      : waveNum >= 3
         ? `KIYAMET SÜRÜSÜ: ${cfg.totalToSpawn} Enfekte (Zırhlılar ve Altgeçit Koşucuları!)`
         : `Aksaray Savunma Hattı — ${cfg.totalToSpawn} Enfekte Yaklaşıyor`;
-    w.bannerTimer = 3.6;
+    w.bannerTimer = isBossWave ? 5.2 : 3.6;
+
+    if (isBossWave) {
+      bossManager?.spawnForWave?.(waveNum);
+    }
 
     // Dalga başında 5 giriş noktasından 8–12 zombilik ilk sürü hemen sahneye çıksın
     const initialBurst = Math.min(12, Math.max(8, Math.floor(cfg.totalToSpawn * 0.35)));
@@ -91,7 +100,14 @@ export function createWaveManager({
 
   function startMatch() {
     zombieManager.clear();
+    bossManager?.clear?.();
     startWave(1);
+  }
+
+  function jumpToWave(waveNum) {
+    zombieManager.clear();
+    bossManager?.clear?.();
+    startWave(Math.max(1, Math.round(waveNum)));
   }
 
   function update(rawDt) {
@@ -118,8 +134,9 @@ export function createWaveManager({
     }
 
     const activeCount = zombieManager.getActiveCount();
+    const bossAliveCount = bossManager?.isAlive?.() ? 1 : 0;
     const unspawned = Math.max(0, w.totalToSpawn - w.spawned);
-    w.remaining = unspawned + activeCount;
+    w.remaining = unspawned + activeCount + bossAliveCount;
 
     if (unspawned > 0 && activeCount < maxConcurrent) {
       spawnCooldown -= dt;
@@ -137,7 +154,7 @@ export function createWaveManager({
       }
     }
 
-    if (w.spawned >= w.totalToSpawn && activeCount === 0) {
+    if (w.spawned >= w.totalToSpawn && activeCount === 0 && bossAliveCount === 0) {
       w.state = 'intermission';
       w.intermissionTimer = 12.0;
       w.remaining = 0;
@@ -150,6 +167,7 @@ export function createWaveManager({
 
   return {
     startMatch,
+    jumpToWave,
     update,
   };
 }

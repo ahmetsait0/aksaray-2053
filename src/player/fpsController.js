@@ -583,6 +583,17 @@ export function createFpsController({
     shakeIntensity = Math.min(0.6, Math.max(shakeIntensity, amount));
   }
 
+  function applyImpulse(vx, vy, vz) {
+    const p = gameState.player;
+    if (p.isOnLadder) return;
+    p.velocity.x += vx;
+    p.velocity.y += vy;
+    p.velocity.z += vz;
+    if (vy > 0.4) {
+      p.isGrounded = false;
+    }
+  }
+
   function resetToSpawn() {
     const p = gameState.player;
     p.position.x = -11.5;
@@ -619,6 +630,7 @@ export function createFpsController({
     addRecoil,
     addFovPunch,
     addShake,
+    applyImpulse,
     resetToSpawn,
     dispose,
   };

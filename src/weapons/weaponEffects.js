@@ -460,6 +460,27 @@ export function createWeaponEffects(scene, world = null) {
     }
   }
 
+  function spawnSupplyDropSmoke(point) {
+    spawnParticle({
+      pos: new THREE.Vector3(
+        point.x + (Math.random() - 0.5) * 0.25,
+        point.y + 0.5,
+        point.z + (Math.random() - 0.5) * 0.25
+      ),
+      vel: new THREE.Vector3(
+        (Math.random() - 0.5) * 0.35,
+        1.55 + Math.random() * 0.8,
+        (Math.random() - 0.5) * 0.35
+      ),
+      color: Math.random() > 0.45 ? 0x4cff8a : 0xf5ca52,
+      gravity: -0.6,
+      baseScale: 2.3,
+      growRate: 2.6,
+      baseOpacity: 0.38,
+      maxAge: 0.78,
+    });
+  }
+
   function spawnMuzzleSmoke(origin, forward) {
     for (let i = 0; i < 2; i += 1) {
       const vel = forward
@@ -625,6 +646,7 @@ export function createWeaponEffects(scene, world = null) {
     spawnStunSpark,
     spawnFlareSmoke,
     spawnTurretShutdownSmoke,
+    spawnSupplyDropSmoke,
     spawnMuzzleSmoke,
     spawnShell,
     clear,

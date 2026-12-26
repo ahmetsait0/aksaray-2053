@@ -27,6 +27,11 @@ import {
   playTurretShotSynth,
   playTurretShutdownSynth,
   playArmoryPurchaseSynth,
+  playBossSirenSynth,
+  playBossFootstepSynth,
+  playBossRoarSynth,
+  playBossSlamSynth,
+  playSupplyDropCueSynth,
 } from './combatSynth.js';
 
 export const SOUND_CATALOG = [
@@ -920,6 +925,26 @@ export function createSoundManager() {
     playArmoryPurchase: () => {
       const b = ensureContext();
       if (b) playArmoryPurchaseSynth(b);
+    },
+    playBossSiren: () => {
+      const b = ensureContext();
+      if (b) playBossSirenSynth(b);
+    },
+    playBossFootstep: (dist) => {
+      const b = ensureContext();
+      if (b) playBossFootstepSynth(b, dist);
+    },
+    playBossRoar: () => {
+      const b = ensureContext();
+      if (b) playBossRoarSynth(b);
+    },
+    playBossSlam: () => {
+      const b = ensureContext();
+      if (b) playBossSlamSynth(b);
+    },
+    playSupplyDropCue: () => {
+      const b = ensureContext();
+      if (b) playSupplyDropCueSynth(b);
     },
     getSoundStatus,
     selectWeaponCandidate,

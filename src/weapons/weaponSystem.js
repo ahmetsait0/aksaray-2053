@@ -768,9 +768,11 @@ export function createWeaponSystem({
             if (hitZombieIds.has(zId)) continue;
             hitZombieIds.add(zId);
             tracerEnd = hit.point;
-            const isHeadshot = hit.object.userData?.hitZone === 'head';
+            const hitZone = hit.object.userData?.hitZone || 'body';
+            const isHeadshot = hitZone === 'head' || hitZone === 'core';
             const res = zombieManager.damageZombie(zId, effDamage, {
               isHeadshot,
+              hitZone,
               hitPoint: hit.point,
               hitNormal,
               knockbackDir: tmpRayDir,

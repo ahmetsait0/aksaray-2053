@@ -167,6 +167,19 @@
         </div>
       </header>
 
+      <div id="boss-bar" class="hud-panel is-hidden" aria-live="polite">
+        <div class="boss-bar-head">
+          <span class="boss-bar-title">BÖLGE LİDERİ: <strong id="boss-bar-name">AKSARAY GOLYATI</strong></span>
+          <span id="boss-bar-hp" class="boss-bar-hp">2200 / 2200</span>
+        </div>
+        <div class="boss-bar-track">
+          <div id="boss-bar-fill" class="boss-bar-fill"></div>
+        </div>
+        <div id="boss-slam-warn" class="boss-slam-warn is-hidden">
+          ⚠ ŞOK DALGASI GELİYOR — ZIPLA VEYA UZAKLAŞ!
+        </div>
+      </div>
+
       <div id="wave-banner" class="is-hidden" aria-live="polite">
         <div id="wave-banner-title" class="wave-banner-title">DALGA 1 BAŞLADI</div>
         <div id="wave-banner-sub" class="wave-banner-sub"></div>
@@ -290,6 +303,10 @@
         </ul>
       </aside>
 
+      <div id="double-buff-pill" class="is-hidden" aria-live="polite">
+        ⚡ 2x HASAR &amp; 2x PUAN — <strong id="double-buff-time">15.0s</strong>
+      </div>
+
       <aside id="hud-ability" class="hud-panel hud-visor is-ready" aria-label="Sınıf Aktif Yeteneği">
         <div class="ability-key-col">
           <kbd class="ability-kbd">Q</kbd>
@@ -411,6 +428,9 @@
         <button id="start-btn" type="button">DEVAM ET</button>
         <button id="restart-btn" class="overlay-btn-secondary" type="button">
           YENİDEN BAŞLAT
+        </button>
+        <button id="test-boss-btn" class="overlay-btn-secondary overlay-btn-boss-test" type="button">
+          TEST: BOSS DALGASINA ATLA (DALGA 5)
         </button>
         <button id="open-sound-btn" class="overlay-btn-secondary" type="button">
           SES DURUMU & TEST [M]

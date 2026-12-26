@@ -184,8 +184,8 @@ export function createEngine(container, initialQuality = loadSavedQuality()) {
     overlayRenderer = fn;
   }
 
-  function updateAtmosphere(dt, referenceY, focusPos) {
-    atmosphere.update(dt, referenceY, focusPos);
+  function updateAtmosphere(dt, referenceY, focusPos, bossActive = false) {
+    atmosphere.update(dt, referenceY, focusPos, bossActive);
   }
 
   function precompile() {

@@ -7,6 +7,7 @@ import { createEngine } from './core/engine.js';
 import { loadSavedQuality } from './core/atmosphere.js';
 import { createAksarayMap } from './world/aksarayMap.js';
 import { createLootDrops } from './world/lootDrops.js';
+import { createUnderpassSupplyDrop } from './world/supplyDrop.js';
 import { createFpsController } from './player/fpsController.js';
 import { createAbilityManager } from './player/abilities.js';
 import { createSoundManager } from './audio/soundManager.js';
@@ -17,6 +18,7 @@ import { registerAllWeaponProfiles } from './audio/weaponSoundProfiles.js';
 import { createWeaponEffects } from './weapons/weaponEffects.js';
 import { createNavigation } from './enemies/navigation.js';
 import { createZombieManager } from './enemies/zombieManager.js';
+import { createBossManager } from './enemies/boss.js';
 import { createWaveManager } from './core/waveManager.js';
 import { createWeaponSystem } from './weapons/weaponSystem.js';
 import { createHud } from './ui/hud.js';
@@ -41,6 +43,7 @@ let feedSeq = 1;
 let lowAmmoNotifiedSlot = '';
 let repairScoreAccum = 0;
 let repairFxTimer = 0;
+let bossSlowMoTimer = 0;
 
 const listenerPos = new THREE.Vector3();
 const listenerForward = new THREE.Vector3();
@@ -66,8 +69,10 @@ function pushKillFeed(text, accent = 'normal') {
   }
 }
 
-function addScore(points) {
-  gameState.stats.score = (gameState.stats.score || 0) + points;
+function addScore(points, { allowDouble = true } = {}) {
+  const mult = allowDouble && (gameState.player.doubleBuffTimer ?? 0) > 0 ? 2 : 1;
+  gameState.stats.score = (gameState.stats.score || 0) + Math.round(points * mult);
+  return Math.round(points * mult);
 }
 
 const weaponEffects = createWeaponEffects(engine.scene, world);
@@ -77,6 +82,8 @@ const lootDrops = createLootDrops(engine.scene, world);
 let fpsController = null;
 let weaponSystem = null;
 let abilityManager = null;
+let bossManager = null;
+let underpassSupplyDrop = null;
 let hud = null;
 let charSelect = null;
 let soundPanel = null;
@@ -131,24 +138,24 @@ function handleRecordKill({ weaponName, zombieName, isHeadshot, count = 1, isGre
   if (isGrenade) {
     const base = count * 100;
     const multiBonus = count >= 2 ? (count - 1) * 75 : 0;
-    addScore(base + multiBonus);
+    const earned = addScore(base + multiBonus);
     if (count >= 2) {
       gameState.stats.grenadeMultiKills += 1;
       pushKillFeed(
-        `${weaponName} x${count} ÇOKLU ÖLDÜRME (+${base + multiBonus})`,
+        `${weaponName} x${count} ÇOKLU ÖLDÜRME (+${earned})`,
         'bonus'
       );
     } else {
-      pushKillFeed(`${weaponName} ✕ ${zombieName} (+${base})`, 'normal');
+      pushKillFeed(`${weaponName} ✕ ${zombieName} (+${earned})`, 'normal');
     }
     return;
   }
 
   const pts = isHeadshot ? 150 : 100;
-  addScore(pts);
+  const earned = addScore(pts);
   const tag = isHeadshot ? 'KAFA' : '✕';
   pushKillFeed(
-    `${weaponName} [${tag}] ${zombieName} (+${pts})`,
+    `${weaponName} [${tag}] ${zombieName} (+${earned})`,
     isHeadshot ? 'headshot' : 'normal'
   );
 }
@@ -172,27 +179,13 @@ const zombieManager = createZombieManager({
   },
 });
 
-const waveManager = createWaveManager({
-  gameState,
-  zombieManager,
-  onWaveStart: (waveNum) => {
-    soundManager.playWaveCue?.(false);
-    radioManager.trigger('wave_start');
-    if (waveNum > 1) {
-      pushKillFeed(`DALGA ${waveNum} BAŞLADI`, 'bonus');
-    }
-  },
-  onWaveCleared: (waveNum) => {
-    addScore(500);
-    world.resetSupplyStations?.();
-    soundManager.playWaveCue?.(true);
-    radioManager.trigger('wave_clear');
-    pushKillFeed(`DALGA ${waveNum} TEMİZLENDİ (+500 PUAN)`, 'bonus');
-  },
-});
+let waveManager = null;
 
 function handleInteract() {
   if (gameState.phase !== 'playing' || !gameState.isLocked) return;
+  if (underpassSupplyDrop?.interact(engine.camera, gameState.player.position)) {
+    return;
+  }
   const wasHatchOpen = Boolean(gameState.world.hatchOpen);
   world.interact?.(engine.camera, gameState.player.position, {
     onRefillAmmo: () => {
@@ -326,6 +319,74 @@ abilityManager = createAbilityManager({
   onRecordKill: handleRecordKill,
 });
 
+bossManager = createBossManager({
+  scene: engine.scene,
+  world,
+  navigation,
+  gameState,
+  effects: weaponEffects,
+  audio: soundManager,
+  radio: radioManager,
+  fpsController,
+  onPlayerDamage: handlePlayerDamage,
+  onBarricadeBreak: (label) => pushKillFeed(`UYARI: Golyat ${label} kırdı!`, 'headshot'),
+  onBossKilled: ({ bonusPoints, slowMoDuration }) => {
+    bossSlowMoTimer = slowMoDuration || 1.15;
+    addScore(bonusPoints || 2500, { allowDouble: false });
+    radioManager.trigger('boss_killed');
+    pushKillFeed(`BÖLGE LİDERİ YOK EDİLDİ! (+${bonusPoints || 2500} BONUS)`, 'bonus');
+  },
+});
+zombieManager.setBossDelegate(bossManager);
+
+underpassSupplyDrop = createUnderpassSupplyDrop({
+  scene: engine.scene,
+  gameState,
+  effects: weaponEffects,
+  audio: soundManager,
+  radio: radioManager,
+  onClaim: () => {
+    addScore(600, { allowDouble: false });
+    weaponSystem.refillAmmoAndGrenades();
+    weaponSystem.addGrenades?.(2);
+    const p = gameState.player;
+    p.armor = Math.min(p.maxArmor || 50, p.armor + 35);
+    p.doubleBuffTimer = 15.0;
+    lowAmmoNotifiedSlot = '';
+    pushKillFeed('ALTGEÇİT İKMALİ: +600 P • +35 Zırh • 15sn 2x HASAR/PUAN!', 'bonus');
+  },
+  onExpire: () => {
+    pushKillFeed('ALTGEÇİT: Acil ikmal sandığı süresi doldu.', 'normal');
+  },
+});
+
+waveManager = createWaveManager({
+  gameState,
+  zombieManager,
+  bossManager,
+  onWaveStart: (waveNum) => {
+    const isBossWave = waveNum > 0 && waveNum % 5 === 0;
+    if (!isBossWave) {
+      soundManager.playWaveCue?.(false);
+      radioManager.trigger('wave_start');
+    }
+    if (waveNum > 1) {
+      pushKillFeed(
+        isBossWave ? `DALGA ${waveNum} — BÖLGE LİDERİ: AKSARAY GOLYATI!` : `DALGA ${waveNum} BAŞLADI`,
+        isBossWave ? 'headshot' : 'bonus'
+      );
+    }
+    underpassSupplyDrop.spawnForWave(waveNum);
+  },
+  onWaveCleared: (waveNum) => {
+    addScore(500, { allowDouble: false });
+    world.resetSupplyStations?.();
+    soundManager.playWaveCue?.(true);
+    radioManager.trigger('wave_clear');
+    pushKillFeed(`DALGA ${waveNum} TEMİZLENDİ (+500 PUAN)`, 'bonus');
+  },
+});
+
 function setMasterVolume(vol) {
   const clamped = Math.max(0, Math.min(1, Number(vol) || 0));
   gameState.settings.volume = clamped;
@@ -388,10 +449,14 @@ function returnToCharacterSelect() {
   ambientManager.setActive(false);
   radioManager.reset();
   zombieManager.clear();
+  bossManager.clear();
+  underpassSupplyDrop.reset();
   lootDrops.clear();
   weaponSystem.resetAllEffects();
   abilityManager.reset();
   world.resetWorld?.();
+  gameState.player.doubleBuffTimer = 0;
+  bossSlowMoTimer = 0;
   gameState.ui.killFeed.length = 0;
   gameState.ui.damageFlash = 0;
   gameState.ui.damageIndicators.length = 0;
@@ -431,12 +496,16 @@ function startMatch(charIndex) {
   soundPanel.close();
   armoryShop.close({ resumePointer: false });
   zombieManager.clear();
+  bossManager.clear();
+  underpassSupplyDrop.reset();
   lootDrops.clear();
   weaponSystem.resetAllEffects();
   weaponSystem.selectCharacter(charIndex);
   abilityManager.reset();
   fpsController.resetToSpawn();
   world.resetWorld?.();
+  gameState.player.doubleBuffTimer = 0;
+  bossSlowMoTimer = 0;
 
   gameState.stats.kills = 0;
   gameState.stats.headshots = 0;
@@ -470,6 +539,16 @@ hud = createHud({
   onReturnToMenu: returnToCharacterSelect,
   onOpenSoundPanel: () => soundPanel.open(),
   onRestart: () => startMatch(selectedCharIndex),
+  onJumpToBossWave: () => {
+    if (gameState.phase !== 'playing') return;
+    soundPanel.close();
+    armoryShop.close({ resumePointer: false });
+    lootDrops.clear();
+    underpassSupplyDrop.reset();
+    bossSlowMoTimer = 0;
+    waveManager.jumpToWave(5);
+    fpsController.lock();
+  },
   onVolumeChange: setMasterVolume,
   onSensitivityChange: setSensitivity,
   onGraphicsQualityChange: setGraphicsQuality,
@@ -541,6 +620,14 @@ function animate(now) {
     charSelect.update(dt);
     world.update?.(dt);
   } else if (gameState.phase === 'playing' && gameState.isLocked) {
+    let simDt = dt;
+    if (bossSlowMoTimer > 0) {
+      bossSlowMoTimer = Math.max(0, bossSlowMoTimer - dt);
+      simDt = dt * 0.36;
+    }
+    if (gameState.player.doubleBuffTimer > 0) {
+      gameState.player.doubleBuffTimer = Math.max(0, gameState.player.doubleBuffTimer - dt);
+    }
     if (gameState.ui.damageFlash > 0) {
       gameState.ui.damageFlash = Math.max(0, gameState.ui.damageFlash - dt * 2.2);
     }
@@ -557,12 +644,18 @@ function animate(now) {
       }
     }
 
-    fpsController.update(dt);
-    waveManager.update(dt);
-    weaponEffects.update(dt);
-    weaponSystem.update(dt);
-    zombieManager.update(dt);
-    abilityManager.update(dt);
+    fpsController.update(simDt);
+    const dropPrompt = underpassSupplyDrop.getInteractPrompt(engine.camera, gameState.player.position);
+    if (dropPrompt) {
+      gameState.ui.interactPrompt = dropPrompt;
+    }
+    waveManager.update(simDt);
+    weaponEffects.update(simDt);
+    weaponSystem.update(simDt);
+    zombieManager.update(simDt);
+    bossManager.update(simDt);
+    underpassSupplyDrop.update(simDt);
+    abilityManager.update(simDt);
     lootDrops.update(dt, gameState.player.position, {
       onPickupAmmo: () => {
         const res = weaponSystem.addOneMagToActiveWeapon();
@@ -594,8 +687,13 @@ function animate(now) {
     }
 
     navigation.updateDebug(gameState.world.hatchOpen);
-    world.update?.(dt);
-    engine.updateAtmosphere(dt, gameState.player.position.y, gameState.player.position);
+    world.update?.(simDt);
+    engine.updateAtmosphere(
+      dt,
+      gameState.player.position.y,
+      gameState.player.position,
+      bossManager.isAtmosphereActive()
+    );
     syncAudioListener(engine.camera);
     soundManager.updateEnvironment(gameState.player.position.y);
     ambientManager.setActive(true);

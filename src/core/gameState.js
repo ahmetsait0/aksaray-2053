@@ -52,6 +52,7 @@ export function createGameState() {
       knifeDamageMult: 1.0,
       repairSpeedMult: 1.0,
       overdriveActive: false,
+      doubleBuffTimer: 0,
       weaponSpeedMult: 1.0,
       adsFovTarget: null,
       adsSensitivityMult: 1.0,
@@ -104,6 +105,21 @@ export function createGameState() {
       thermalScanTimer: 0,
       activeFlare: null,
       activeTurret: null,
+      boss: {
+        active: false,
+        name: 'AKSARAY GOLYATI',
+        hp: 0,
+        maxHp: 2200,
+        slamTelegraph: false,
+      },
+      supplyDrop: {
+        active: false,
+        x: 0,
+        y: -5.5,
+        z: 3.8,
+        timer: 0,
+        maxTimer: 45,
+      },
     },
     barricades: {
       door_west: {

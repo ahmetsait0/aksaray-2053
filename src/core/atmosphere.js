@@ -76,6 +76,7 @@ function createSkyDome() {
       uTime: { value: 0 },
       uSunDir: { value: SUN_DIRECTION.clone() },
       uUnderpassMix: { value: 0 },
+      uBossMix: { value: 0 },
       uTopColor: { value: new THREE.Color(0x161f2c) },
       uMidColor: { value: new THREE.Color(0x3a4350) },
       uHorizonColor: { value: new THREE.Color(0xa6714d) },
@@ -95,6 +96,7 @@ function createSkyDome() {
       uniform float uTime;
       uniform vec3 uSunDir;
       uniform float uUnderpassMix;
+      uniform float uBossMix;
       uniform vec3 uTopColor;
       uniform vec3 uMidColor;
       uniform vec3 uHorizonColor;
@@ -166,6 +168,10 @@ function createSkyDome() {
 
         // Altgeçit içindeyken ufuk ışığını soğuk/koyu tona çek
         col = mix(col, vec3(0.04, 0.055, 0.075), uUnderpassMix * 0.65);
+
+        // Boss Dalgası (Aksaray Golyatı): koyu kızıl-gri kıyamet gökyüzü
+        vec3 bossSky = mix(vec3(0.32, 0.095, 0.09), vec3(0.11, 0.04, 0.048), clamp(h * 1.4 + 0.15, 0.0, 1.0));
+        col = mix(col, bossSky, uBossMix * 0.78);
 
         gl_FragColor = vec4(col, 1.0);
       }
@@ -518,8 +524,12 @@ export function createAtmosphere(scene, renderer) {
 
   let elapsed = 0;
   let underpassMix = 0;
+  let bossMix = 0;
   let activeAshCount = QUALITY_PRESETS[DEFAULT_QUALITY].ashCount;
   let currentShadowSize = 1024;
+  const bossFogColor = new THREE.Color(0x3b2223);
+  const bossHemiSky = new THREE.Color(0x885250);
+  const bossHemiGround = new THREE.Color(0x2e1c1a);
 
   function setQuality(level) {
     const preset = QUALITY_PRESETS[normalizeQuality(level)];
@@ -539,7 +549,7 @@ export function createAtmosphere(scene, renderer) {
     ash.points.visible = activeAshCount > 0;
   }
 
-  function update(dt, referenceY = 0, focusPos = null) {
+  function update(dt, referenceY = 0, focusPos = null, bossActive = false) {
     const safeDt = Math.min(dt, 0.1);
     elapsed += safeDt;
 
@@ -547,21 +557,28 @@ export function createAtmosphere(scene, renderer) {
     const targetMix = THREE.MathUtils.clamp((-1.2 - referenceY) / 2.6, 0, 1);
     underpassMix += (targetMix - underpassMix) * (1 - Math.exp(-3.8 * safeDt));
 
+    // Boss dalgası koyu kızıl-gri kıyamet sisi geçişi (ölünce yavaşça dağılır)
+    const targetBoss = bossActive ? 1 : 0;
+    const bossBlendSpeed = bossActive ? 1.4 : 0.65;
+    bossMix += (targetBoss - bossMix) * (1 - Math.exp(-bossBlendSpeed * safeDt));
+
     // Gökyüzü ve Hasan Dağı shader animasyonları
     skyDome.material.uniforms.uTime.value = elapsed;
     skyDome.material.uniforms.uUnderpassMix.value = underpassMix;
+    skyDome.material.uniforms.uBossMix.value = bossMix;
     hasanDagi.material.uniforms.uUnderpassMix.value = underpassMix;
 
     // Derinlik sisi (FogExp2) ve arka plan rengi geçişi
-    fog.color.copy(surfaceFogColor).lerp(tunnelFogColor, underpassMix);
-    fog.density = THREE.MathUtils.lerp(0.0082, 0.032, underpassMix);
+    fog.color.copy(surfaceFogColor).lerp(bossFogColor, bossMix * 0.85).lerp(tunnelFogColor, underpassMix);
+    const surfaceDensity = THREE.MathUtils.lerp(0.0082, 0.0235, bossMix);
+    fog.density = THREE.MathUtils.lerp(surfaceDensity, 0.032, underpassMix);
     scene.background.copy(fog.color);
 
-    // Ortam ve güneş ışığı geçişi (altgeçitte karanlık/soğuk, fener çok etkili)
-    hemiLight.color.copy(surfaceHemiSky).lerp(tunnelHemiSky, underpassMix);
-    hemiLight.groundColor.copy(surfaceHemiGround).lerp(tunnelHemiGround, underpassMix);
-    hemiLight.intensity = THREE.MathUtils.lerp(0.58, 0.16, underpassMix);
-    sunLight.intensity = THREE.MathUtils.lerp(1.55, 0.22, underpassMix);
+    // Ortam ve güneş ışığı geçişi (altgeçitte karanlık/soğuk, Boss'ta kızıl puslu)
+    hemiLight.color.copy(surfaceHemiSky).lerp(bossHemiSky, bossMix * 0.72).lerp(tunnelHemiSky, underpassMix);
+    hemiLight.groundColor.copy(surfaceHemiGround).lerp(bossHemiGround, bossMix * 0.72).lerp(tunnelHemiGround, underpassMix);
+    hemiLight.intensity = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.58, 0.44, bossMix), 0.16, underpassMix);
+    sunLight.intensity = THREE.MathUtils.lerp(THREE.MathUtils.lerp(1.55, 0.95, bossMix), 0.22, underpassMix);
     rimLight.intensity = THREE.MathUtils.lerp(0.24, 0.08, underpassMix);
     scene.environmentIntensity = THREE.MathUtils.lerp(0.72, 0.26, underpassMix);
 

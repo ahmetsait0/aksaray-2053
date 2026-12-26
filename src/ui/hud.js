@@ -15,6 +15,7 @@ export function createHud({
   onReturnToMenu,
   onOpenSoundPanel,
   onRestart,
+  onJumpToBossWave,
   onVolumeChange,
   onSensitivityChange,
   onGraphicsQualityChange,
@@ -51,6 +52,13 @@ export function createHud({
   const waveBannerEl = document.getElementById('wave-banner');
   const waveBannerTitleEl = document.getElementById('wave-banner-title');
   const waveBannerSubEl = document.getElementById('wave-banner-sub');
+  const bossBarEl = document.getElementById('boss-bar');
+  const bossBarNameEl = document.getElementById('boss-bar-name');
+  const bossBarHpEl = document.getElementById('boss-bar-hp');
+  const bossBarFillEl = document.getElementById('boss-bar-fill');
+  const bossSlamWarnEl = document.getElementById('boss-slam-warn');
+  const doubleBuffPillEl = document.getElementById('double-buff-pill');
+  const doubleBuffTimeEl = document.getElementById('double-buff-time');
   const killFeedEl = document.getElementById('kill-feed');
   const damageVignetteEl = document.getElementById('damage-vignette');
   const abilityVignetteEl = document.getElementById('ability-vignette');
@@ -105,6 +113,7 @@ export function createHud({
   const overlayEl = document.getElementById('pause-overlay');
   const startBtn = document.getElementById('start-btn');
   const restartBtn = document.getElementById('restart-btn');
+  const testBossBtn = document.getElementById('test-boss-btn');
   const openSoundBtn = document.getElementById('open-sound-btn');
   const returnMenuBtn = document.getElementById('return-menu-btn');
   const sensSlider = document.getElementById('pause-sens-slider');
@@ -176,6 +185,7 @@ export function createHud({
     }
   }
   const LANDMARK_NODES = [];
+  let supplyDropCompassEl = null;
   if (compassLandmarksEl) {
     for (const lm of COMPASS_LANDMARKS) {
       const el = document.createElement('span');
@@ -186,6 +196,11 @@ export function createHud({
       compassLandmarksEl.appendChild(el);
       LANDMARK_NODES.push({ ...lm, el });
     }
+    supplyDropCompassEl = document.createElement('span');
+    supplyDropCompassEl.className = 'compass-landmark compass-supply-drop';
+    supplyDropCompassEl.style.opacity = '0';
+    supplyDropCompassEl.textContent = '★ İKMAL';
+    compassLandmarksEl.appendChild(supplyDropCompassEl);
   }
 
   // Yönlü hasar göstergesi havuzu (max 5 eşzamanlı yay)
@@ -224,6 +239,11 @@ export function createHud({
   function handleRestart(e) {
     e.stopPropagation();
     onRestart?.();
+  }
+
+  function handleJumpToBossWave(e) {
+    e.stopPropagation();
+    onJumpToBossWave?.();
   }
 
   function handleSensInput() {
@@ -285,6 +305,7 @@ export function createHud({
   overlayEl.addEventListener('click', handleBackdropClick);
   startBtn.addEventListener('click', requestStart);
   restartBtn?.addEventListener('click', handleRestart);
+  testBossBtn?.addEventListener('click', handleJumpToBossWave);
   openSoundBtn?.addEventListener('click', handleOpenSound);
   returnMenuBtn.addEventListener('click', handleReturnMenu);
   sensSlider?.addEventListener('input', handleSensInput);
@@ -407,6 +428,23 @@ export function createHud({
       }
     }
 
+    // Altgeçit Riskli İkmal Sandığı canlı pusula "İKMAL" işareti
+    const sDrop = gameState.world?.supplyDrop;
+    if (supplyDropCompassEl) {
+      if (sDrop?.active && gameState.phase === 'playing') {
+        const dx = sDrop.x - p.position.x;
+        const dz = sDrop.z - p.position.z;
+        const bearing = (((Math.atan2(dx, -dz) * 180) / Math.PI) % 360 + 360) % 360;
+        const delta = ((bearing - headingDeg + 540) % 360) - 180;
+        const clampedDelta = Math.max(-72, Math.min(72, delta));
+        supplyDropCompassEl.style.opacity = '1';
+        supplyDropCompassEl.style.left = `${50 + (clampedDelta / 75) * 50}%`;
+        supplyDropCompassEl.textContent = `★ İKMAL ${Math.ceil(sDrop.timer)}s`;
+      } else {
+        supplyDropCompassEl.style.opacity = '0';
+      }
+    }
+
     // Hasar Yön Göstergesi (ekran ortasında saldırı yönüne dönen kırmızı yaylar)
     const indicators = gameState.ui.damageIndicators || [];
     for (let i = 0; i < DAMAGE_ARCS.length; i += 1) {
@@ -458,6 +496,33 @@ export function createHud({
     waveNumberEl.textContent = String(wave.number ?? 1);
     waveRemainingEl.textContent = String(wave.remaining ?? 0);
     waveScoreEl.textContent = String(gameState.stats.score ?? 0);
+
+    // Bölge Lideri Boss Can Barı
+    const boss = gameState.world?.boss;
+    const showBossBar = Boolean(boss?.active && gameState.phase === 'playing');
+    hudEl.classList.toggle('is-boss-active', showBossBar);
+    if (bossBarEl) {
+      bossBarEl.classList.toggle('is-hidden', !showBossBar);
+      if (showBossBar) {
+        if (bossBarNameEl) bossBarNameEl.textContent = boss.name || 'AKSARAY GOLYATI';
+        if (bossBarHpEl) bossBarHpEl.textContent = `${boss.hp} / ${boss.maxHp}`;
+        const pct = Math.max(0, Math.min(100, (boss.hp / Math.max(1, boss.maxHp)) * 100));
+        if (bossBarFillEl) bossBarFillEl.style.width = `${pct.toFixed(2)}%`;
+        if (bossSlamWarnEl) {
+          bossSlamWarnEl.classList.toggle('is-hidden', !boss.slamTelegraph);
+        }
+      }
+    }
+
+    // 15 sn Çifte Hasar / 2x Puan Desteği Göstergesi
+    const doubleBuff = p.doubleBuffTimer ?? 0;
+    if (doubleBuffPillEl) {
+      const showDouble = doubleBuff > 0 && gameState.phase === 'playing';
+      doubleBuffPillEl.classList.toggle('is-hidden', !showDouble);
+      if (showDouble && doubleBuffTimeEl) {
+        doubleBuffTimeEl.textContent = `${doubleBuff.toFixed(1)}s`;
+      }
+    }
 
     const showBanner = Boolean(wave.bannerTimer > 0 && wave.bannerText && gameState.phase === 'playing');
     waveBannerEl.classList.toggle('is-hidden', !showBanner);
@@ -697,6 +762,7 @@ export function createHud({
     overlayEl.removeEventListener('click', handleBackdropClick);
     startBtn.removeEventListener('click', requestStart);
     restartBtn?.removeEventListener('click', handleRestart);
+    testBossBtn?.removeEventListener('click', handleJumpToBossWave);
     openSoundBtn?.removeEventListener('click', handleOpenSound);
     returnMenuBtn.removeEventListener('click', handleReturnMenu);
     sensSlider?.removeEventListener('input', handleSensInput);

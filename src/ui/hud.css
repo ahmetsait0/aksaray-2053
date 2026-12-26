@@ -2042,6 +2042,126 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 
+/* Faz 4.4: Bölge Lideri Boss Can Barı, Pusula İkmal İşareti, 2x Destek & ESC Test Butonu */
+#boss-bar {
+  position: fixed;
+  top: 124px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(470px, 62vw);
+  padding: 9px 14px;
+  background: linear-gradient(180deg, rgba(38, 10, 12, 0.92), rgba(18, 8, 10, 0.88));
+  border: 1px solid rgba(255, 76, 56, 0.72);
+  box-shadow: 0 0 24px rgba(255, 52, 36, 0.3), 0 8px 24px rgba(0, 0, 0, 0.52);
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+
+#boss-bar.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.boss-bar-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.boss-bar-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #ffb8aa;
+}
+
+.boss-bar-title strong {
+  color: #fff2ec;
+  font-size: 13px;
+}
+
+.boss-bar-hp {
+  font-size: 11px;
+  font-weight: 800;
+  color: #ff8e7a;
+  font-variant-numeric: tabular-nums;
+}
+
+.boss-bar-track {
+  width: 100%;
+  height: 11px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 88, 68, 0.45);
+  overflow: hidden;
+}
+
+.boss-bar-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #b81812, #ff4426, #ff8238);
+  box-shadow: 0 0 12px rgba(255, 68, 38, 0.7);
+  transition: width 0.08s linear;
+}
+
+.boss-slam-warn {
+  margin-top: 6px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  color: #ffe37a;
+  text-shadow: 0 0 10px rgba(255, 60, 32, 0.9);
+  animation: lowAmmoPulse 0.45s ease-in-out infinite;
+}
+
+.boss-slam-warn.is-hidden {
+  display: none;
+}
+
+#hud.is-boss-active #wave-banner {
+  top: 194px !important;
+}
+
+.compass-supply-drop {
+  color: #7cffad !important;
+  border-bottom: 2px solid #f5ca52 !important;
+  background: rgba(16, 36, 22, 0.92) !important;
+  box-shadow: 0 0 10px rgba(92, 255, 148, 0.55);
+}
+
+#double-buff-pill {
+  position: fixed;
+  left: 50%;
+  bottom: 94px;
+  transform: translateX(-50%);
+  padding: 5px 14px;
+  background: rgba(34, 24, 8, 0.9);
+  border: 1px solid rgba(245, 202, 82, 0.85);
+  color: #ffe58c;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  box-shadow: 0 0 16px rgba(245, 184, 65, 0.34);
+  font-variant-numeric: tabular-nums;
+}
+
+#double-buff-pill.is-hidden {
+  display: none;
+}
+
+.overlay-btn-boss-test {
+  border-color: rgba(255, 92, 68, 0.55);
+  background: rgba(96, 22, 20, 0.52);
+  color: #ffd6ce;
+}
+
+.overlay-btn-boss-test:hover,
+.overlay-btn-boss-test:focus-visible {
+  background: rgba(140, 32, 26, 0.78);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ch-tick,
   #crosshair,

@@ -60,8 +60,14 @@ export function createZombieManager({
   const zombies = new Map();
   const dyingZombies = [];
   const activeList = [];
+  const combinedTargets = [];
+  let bossDelegate = null;
   let nextId = 1;
   let frameTick = 0;
+
+  function setBossDelegate(delegate) {
+    bossDelegate = delegate;
+  }
 
   function setModelShadow(model, enabled) {
     const meshes = model.shadowMeshes || [];
@@ -293,6 +299,7 @@ export function createZombieManager({
     rawDamage,
     {
       isHeadshot = false,
+      hitZone = 'body',
       hitPoint = null,
       hitNormal = null,
       knockbackDir = null,
@@ -304,6 +311,18 @@ export function createZombieManager({
       armorBonusMult = 1.0,
     } = {}
   ) {
+    if (bossDelegate && zombieId === bossDelegate.BOSS_ZOMBIE_ID) {
+      return bossDelegate.damageBoss(rawDamage, {
+        isHeadshot,
+        hitZone,
+        hitPoint,
+        hitNormal,
+        knockbackDir,
+        knockbackForce,
+        armorBonusMult,
+      });
+    }
+
     const z = zombies.get(zombieId);
     if (!z) {
       return { hit: false, isHeadshot: false, isArmorHit: false, killed: false, damage: 0 };
@@ -314,11 +333,12 @@ export function createZombieManager({
     );
     const hsBonus = isHeadshot ? (gameState.player.headshotBonusMult ?? 1.0) : 1.0;
     const thermalBonus = gameState.world.thermalScanActive ? 1.3 : 1.0;
+    const doubleBuffMult = (gameState.player.doubleBuffTimer ?? 0) > 0 ? 2.0 : 1.0;
     const armoredTargetMult =
       z.type.id === 'armored' || z.type.isBoss ? armorBonusMult : 1.0;
     const finalDamage = isHeadshot
-      ? Math.round(rawDamage * z.type.headshotMult * hsBonus * thermalBonus * armoredTargetMult)
-      : Math.round(rawDamage * thermalBonus * armoredTargetMult);
+      ? Math.round(rawDamage * z.type.headshotMult * hsBonus * thermalBonus * armoredTargetMult * doubleBuffMult)
+      : Math.round(rawDamage * thermalBonus * armoredTargetMult * doubleBuffMult);
     z.hp = Math.max(0, z.hp - finalDamage);
 
     if (hitPoint && hitNormal) {
@@ -456,6 +476,29 @@ export function createZombieManager({
       if (res.killed) killCount += 1;
     }
 
+    const bossTarget = bossDelegate?.getTargetDescriptor?.();
+    if (bossTarget) {
+      const bCenter = new THREE.Vector3(bossTarget.pos.x, bossTarget.pos.y + 1.6, bossTarget.pos.z);
+      const bDist = origin.distanceTo(bCenter);
+      if (bDist <= radius + 0.85) {
+        const falloff = 1 - Math.min(1, bDist / (radius + 0.85)) * 0.65;
+        const dmg = Math.round(maxDamage * falloff * 1.25);
+        const dir = bCenter.clone().sub(origin);
+        dir.y = 0;
+        if (dir.lengthSq() < 0.001) dir.set(0, 0, 1);
+        dir.normalize();
+        const bRes = bossDelegate.damageBoss(dmg, {
+          hitZone: 'core',
+          hitPoint: bCenter,
+          hitNormal: dir,
+          knockbackDir: dir,
+          knockbackForce: 6.5 * falloff,
+        });
+        if (bRes.hit) hitCount += 1;
+        if (bRes.killed) killCount += 1;
+      }
+    }
+
     return { hitCount, killCount };
   }
 
@@ -506,6 +549,10 @@ export function createZombieManager({
       if (res.hit) hitCount += 1;
       if (res.killed) killCount += 1;
     }
+
+    const bossRes = bossDelegate?.applyShockwaveToBoss?.(origin, radius, damage);
+    if (bossRes?.hit) hitCount += 1;
+    if (bossRes?.killed) killCount += 1;
 
     return { hitCount, killCount };
   }
@@ -1319,16 +1366,55 @@ export function createZombieManager({
       });
     }
 
+    const bossTarget = bossDelegate?.getTargetDescriptor?.();
+    if (bossTarget) {
+      const chestX = bossTarget.pos.x;
+      const chestY = bossTarget.pos.y + 1.5;
+      const chestZ = bossTarget.pos.z;
+      const toX = chestX - origin.x;
+      const toY = chestY - origin.y;
+      const toZ = chestZ - origin.z;
+      const proj = toX * forward.x + toY * forward.y + toZ * forward.z;
+      if (proj >= 0.05 && proj <= maxRange + bossTarget.type.radius * 0.75) {
+        const closestX = origin.x + forward.x * proj;
+        const closestY = origin.y + forward.y * proj;
+        const closestZ = origin.z + forward.z * proj;
+        const perp = Math.hypot(chestX - closestX, chestY - closestY, chestZ - closestZ);
+        if (perp <= sweepRadius + bossTarget.type.radius * 0.85) {
+          candidates.push({
+            zombieId: bossTarget.id,
+            dist: proj,
+            isHeadshot: false,
+            hitPoint: new THREE.Vector3(closestX, closestY, closestZ),
+            hitNormal: new THREE.Vector3(-forward.x, 0.2, -forward.z).normalize(),
+          });
+        }
+      }
+    }
+
     candidates.sort((a, b) => a.dist - b.dist);
     return candidates.slice(0, maxHits);
   }
 
+  function getActiveZombiesWithBoss() {
+    combinedTargets.length = 0;
+    for (let i = 0; i < activeList.length; i += 1) {
+      combinedTargets.push(activeList[i]);
+    }
+    const bossTarget = bossDelegate?.getTargetDescriptor?.();
+    if (bossTarget) {
+      combinedTargets.push(bossTarget);
+    }
+    return combinedTargets;
+  }
+
   return {
+    setBossDelegate,
     spawnZombie,
     spawnFromWave,
     spawnBurstFromWave,
     getActiveCount: () => zombies.size,
-    getActiveZombies: () => activeList,
+    getActiveZombies: getActiveZombiesWithBoss,
     hasDirectPathXZ,
     findMeleeTargets,
     resetAndSpawnInitial,

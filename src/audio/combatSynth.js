@@ -660,3 +660,147 @@ export function playArmoryPurchaseSynth(bus) {
     wetAmount: 0.2,
   });
 }
+
+export function playBossSirenSynth(bus) {
+  const t = bus.ctx.currentTime;
+  // Kısa acil durum sivil savunma sireni + derin bas tehdidi
+  for (let i = 0; i < 2; i += 1) {
+    const start = t + i * 0.72;
+    bus.tone(start, {
+      type: 'sawtooth',
+      freqStart: 380,
+      freqEnd: 740,
+      duration: 0.36,
+      attack: 0.04,
+      gainPeak: 0.2,
+      wetAmount: 0.55,
+    });
+    bus.tone(start + 0.34, {
+      type: 'sawtooth',
+      freqStart: 740,
+      freqEnd: 340,
+      duration: 0.34,
+      attack: 0.02,
+      gainPeak: 0.18,
+      wetAmount: 0.55,
+    });
+  }
+  bus.tone(t, {
+    type: 'sine',
+    freqStart: 92,
+    freqEnd: 36,
+    duration: 1.25,
+    attack: 0.06,
+    gainPeak: 0.38,
+    wetAmount: 0.5,
+  });
+}
+
+export function playBossFootstepSynth(bus, distance = 12) {
+  const t = bus.ctx.currentTime;
+  const atten = Math.max(0.14, 1 - distance / 36);
+  bus.tone(t, {
+    type: 'sine',
+    freqStart: 78,
+    freqEnd: 24,
+    duration: 0.22,
+    attack: 0.004,
+    gainPeak: 0.48 * atten,
+    wetAmount: 0.35,
+  });
+  bus.noiseBurst(t, {
+    buffer: bus.pinkNoise,
+    duration: 0.12,
+    filterType: 'lowpass',
+    freqStart: 360,
+    freqEnd: 90,
+    gainPeak: 0.26 * atten,
+    wetAmount: 0.3,
+  });
+}
+
+export function playBossRoarSynth(bus) {
+  const t = bus.ctx.currentTime;
+  bus.tone(t, {
+    type: 'sawtooth',
+    freqStart: 135,
+    freqEnd: 48,
+    duration: 0.95,
+    attack: 0.05,
+    gainPeak: 0.36,
+    wetAmount: 0.6,
+  });
+  bus.tone(t + 0.06, {
+    type: 'square',
+    freqStart: 88,
+    freqEnd: 34,
+    duration: 0.85,
+    attack: 0.04,
+    gainPeak: 0.26,
+    wetAmount: 0.55,
+  });
+  bus.noiseBurst(t, {
+    buffer: bus.pinkNoise,
+    duration: 0.9,
+    filterType: 'bandpass',
+    freqStart: 620,
+    freqEnd: 160,
+    q: 1.3,
+    attack: 0.04,
+    gainPeak: 0.34,
+    wetAmount: 0.62,
+  });
+}
+
+export function playBossSlamSynth(bus) {
+  const t = bus.ctx.currentTime;
+  bus.tone(t, {
+    type: 'sine',
+    freqStart: 120,
+    freqEnd: 20,
+    duration: 0.72,
+    attack: 0.002,
+    gainPeak: 0.85,
+    wetAmount: 0.55,
+  });
+  bus.noiseBurst(t, {
+    buffer: bus.crackNoise,
+    duration: 0.16,
+    filterType: 'bandpass',
+    freqStart: 1650,
+    freqEnd: 280,
+    q: 1.0,
+    attack: 0.001,
+    gainPeak: 0.58,
+    wetAmount: 0.45,
+  });
+  bus.noiseBurst(t + 0.04, {
+    buffer: bus.pinkNoise,
+    duration: 0.62,
+    filterType: 'lowpass',
+    freqStart: 950,
+    freqEnd: 110,
+    gainPeak: 0.56,
+    wetAmount: 0.7,
+  });
+}
+
+export function playSupplyDropCueSynth(bus) {
+  const t = bus.ctx.currentTime;
+  bus.tone(t, {
+    type: 'triangle',
+    freqStart: 587.3,
+    freqEnd: 587.3,
+    duration: 0.11,
+    gainPeak: 0.18,
+    wetAmount: 0.25,
+  });
+  bus.tone(t + 0.12, {
+    type: 'triangle',
+    freqStart: 880,
+    freqEnd: 1174.6,
+    duration: 0.22,
+    gainPeak: 0.2,
+    wetAmount: 0.3,
+  });
+}

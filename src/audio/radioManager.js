@@ -214,6 +214,43 @@ export function createRadioManager({ gameState }) {
         duration: 3.8,
         cooldown: 4,
       },
+      boss_spawn: {
+        sender: 'KARARGÂH - KRİTİK',
+        text: 'DİKKAT! Dev mutasyonlu Bölge Lideri kavşağa girdi! Ağır silah ve el bombalarıyla kafasına nişan alın!',
+        tone: 'danger',
+        duration: 6.4,
+        cooldown: 6,
+        priority: 2,
+      },
+      boss_killed: {
+        sender: 'KARARGÂH',
+        text: 'Mükemmel iş tim! Aksaray Golyatı etkisiz hâle getirildi, sis dağılıyor! (+2500 Bonus Puan)',
+        tone: 'clear',
+        duration: 5.5,
+        cooldown: 6,
+        priority: 2,
+      },
+      supply_drop_spawn: {
+        sender: 'KARARGÂH',
+        text: 'Altgeçitte acil ikmal sandığı tespit edildi! 45 saniye içinde ulaşın!',
+        tone: 'alert',
+        duration: 5.2,
+        cooldown: 6,
+      },
+      supply_drop_claimed: {
+        sender: charName,
+        text: 'Altgeçit ikmal sandığı ele geçirildi! 15 saniye çifte hasar ve çifte puan aktif!',
+        tone: 'clear',
+        duration: 4.5,
+        cooldown: 4,
+      },
+      supply_drop_expired: {
+        sender: 'KARARGÂH',
+        text: 'Altgeçit ikmal penceresi kapandı.',
+        tone: 'warn',
+        duration: 3.8,
+        cooldown: 4,
+      },
     };
 
     const base = presets[eventKey] || {
@@ -230,6 +267,7 @@ export function createRadioManager({ gameState }) {
       tone: overrides.tone || base.tone,
       duration: overrides.duration || base.duration,
       cooldown: overrides.cooldown ?? base.cooldown,
+      priority: overrides.priority ?? base.priority ?? 1,
     };
   }
 
@@ -268,6 +306,14 @@ export function createRadioManager({ gameState }) {
   function trigger(eventKey, overrides = {}) {
     if (gameState.phase !== 'playing') return;
     const msg = buildMessage(eventKey, overrides);
+    const activeBanner = gameState.ui.radioBanner;
+    if (
+      activeBanner &&
+      activeBanner.timer > 0 &&
+      (activeBanner.priority ?? 1) > msg.priority
+    ) {
+      return;
+    }
     const nowSec = performance.now() / 1000;
     const nextAllowed = cooldowns.get(eventKey) || 0;
     if (nowSec < nextAllowed) return;
@@ -277,6 +323,7 @@ export function createRadioManager({ gameState }) {
       sender: msg.sender,
       text: msg.text,
       tone: msg.tone,
+      priority: msg.priority,
       timer: msg.duration,
       maxTimer: msg.duration,
     };
