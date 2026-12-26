@@ -496,7 +496,7 @@ export function createZombieManager({
       for (const c of collList) {
         if (spanTop <= c.minY || spanBottom >= c.maxY) continue;
         if (maxX <= c.minX || minX >= c.maxX || maxZ <= c.minZ || minZ >= c.maxZ) continue;
-        for (const t of [0.2, 0.4, 0.6, 0.8]) {
+        for (const t of [0.15, 0.32, 0.5, 0.68, 0.85]) {
           const sx = ax + (bx - ax) * t;
           const sz = az + (bz - az) * t;
           if (
@@ -543,10 +543,14 @@ export function createZombieManager({
   ]);
 
   const EDGE_BARRICADE_MAP = {
-    'k_door_w_out>k_door_w_in': 'door_west',
-    'k_door_n_out>k_door_n_in': 'door_north',
-    'k_win_e_out>k_win_e_in': 'window_east',
-    'k_win_s_out>k_win_s_in': 'window_south',
+    'k_door_w_out>k_door_w_in': { id: 'door_west', dir: 'in' },
+    'k_door_w_in>k_door_w_out': { id: 'door_west', dir: 'out' },
+    'k_door_n_out>k_door_n_in': { id: 'door_north', dir: 'in' },
+    'k_door_n_in>k_door_n_out': { id: 'door_north', dir: 'out' },
+    'k_win_e_out>k_win_e_in': { id: 'window_east', dir: 'in' },
+    'k_win_e_in>k_win_e_out': { id: 'window_east', dir: 'out' },
+    'k_win_s_out>k_win_s_in': { id: 'window_south', dir: 'in' },
+    'k_win_s_in>k_win_s_out': { id: 'window_south', dir: 'out' },
   };
 
   function updatePathForZombie(z, pPos, hatchOpen) {
@@ -651,7 +655,21 @@ export function createZombieManager({
 
         const attackStartDist = z.type.attackRange ?? 1.85;
         const attackHitDist = z.type.attackHitRange ?? 2.05;
-        const inAttackRange = distPlayerXZ <= attackStartDist && distPlayerY < 1.85;
+        const canReachPlayerDirectly =
+          distPlayerXZ <= attackHitDist &&
+          distPlayerY < 1.9 &&
+          hasDirectPathXZ(
+            z.pos.x,
+            z.pos.z,
+            pPos.x,
+            pPos.z,
+            Math.min(z.pos.y, pPos.y),
+            0.14
+          );
+        const inAttackRange =
+          distPlayerXZ <= attackStartDist &&
+          distPlayerY < 1.85 &&
+          canReachPlayerDirectly;
 
         // Mevcut hedef düğüm & gizli şaft tırmanışı kontrolü
         let targetNodeId = z.path[z.pathIndex];
@@ -688,10 +706,12 @@ export function createZombieManager({
         let hatchBangingActive = false;
         let structureLookTarget = null;
         const waveNum = gameState.wave?.number ?? 1;
-        const edgeBarricadeId =
+        const edgeBarricadeInfo =
           prevNodeId && targetNodeId
             ? EDGE_BARRICADE_MAP[`${prevNodeId}>${targetNodeId}`] || null
             : null;
+        const edgeBarricadeId = edgeBarricadeInfo?.id || null;
+        const edgeBarricadeDir = edgeBarricadeInfo?.dir || 'in';
         const edgeBarricade = edgeBarricadeId
           ? world.barricades?.getById?.(edgeBarricadeId) || null
           : null;
@@ -768,13 +788,21 @@ export function createZombieManager({
             }
           }
         } else if (edgeBarricade && edgeBarricadeBlocked && !inAttackRange) {
-          // Sağlam kapı/pencere barikatına yürü, dur ve saldırı animasyonuyla kır
-          const sideSpread = ((z.aiSlot - 1) * 0.42);
+          // Sağlam kapı/pencere barikatına yürü (dıştan veya içten), dur ve saldırı animasyonuyla kır
+          const baseAttackPos =
+            edgeBarricadeDir === 'out' && edgeBarricade.insideAttackPos
+              ? edgeBarricade.insideAttackPos
+              : edgeBarricade.attackPos;
+          const spreadAmp =
+            edgeBarricadeDir === 'out'
+              ? Math.min(0.24, edgeBarricade.attackSpread ?? 0.24)
+              : (edgeBarricade.attackSpread ?? 0.36);
+          const sideSpread = (z.aiSlot - 1) * spreadAmp;
           const ax =
-            edgeBarricade.attackPos.x +
+            baseAttackPos.x +
             (edgeBarricade.axis === 'x' ? sideSpread : 0);
           const az =
-            edgeBarricade.attackPos.z +
+            baseAttackPos.z +
             (edgeBarricade.axis === 'z' ? sideSpread : 0);
           const dx = ax - z.pos.x;
           const dz = az - z.pos.z;
@@ -800,9 +828,22 @@ export function createZombieManager({
           edgeBarricade.kind === 'window' &&
           !inAttackRange
         ) {
-          // Kırılmış pencereden yumuşakça içeri atla
-          const dx = edgeBarricade.attackPos.x - z.pos.x;
-          const dz = edgeBarricade.attackPos.z - z.pos.z;
+          // Kırılmış pencereden yumuşakça içeri veya dışarı atla
+          const vaultStartRef =
+            edgeBarricadeDir === 'out'
+              ? edgeBarricade.insideAttackPos || edgeBarricade.insidePos
+              : edgeBarricade.attackPos;
+          const vaultEndRef =
+            edgeBarricadeDir === 'out'
+              ? edgeBarricade.attackPos
+              : edgeBarricade.insidePos;
+          const vaultMidRef = edgeBarricade.vaultMid || {
+            x: edgeBarricade.center.x,
+            y: 2.42,
+            z: edgeBarricade.center.z,
+          };
+          const dx = vaultStartRef.x - z.pos.x;
+          const dz = vaultStartRef.z - z.pos.z;
           const distToWindow = Math.hypot(dx, dz);
           if (distToWindow > 0.72 && speedScale > 0) {
             moveVx = (dx / distToWindow) * z.type.speed * speedScale;
@@ -810,16 +851,8 @@ export function createZombieManager({
           } else {
             z.vault = {
               start: z.pos.clone(),
-              mid: new THREE.Vector3(
-                edgeBarricade.center.x,
-                1.52,
-                edgeBarricade.center.z
-              ),
-              end: new THREE.Vector3(
-                edgeBarricade.insidePos.x,
-                edgeBarricade.insidePos.y,
-                edgeBarricade.insidePos.z
-              ),
+              mid: new THREE.Vector3(vaultMidRef.x, vaultMidRef.y, vaultMidRef.z),
+              end: new THREE.Vector3(vaultEndRef.x, vaultEndRef.y, vaultEndRef.z),
               elapsed: 0,
               duration: 0.55,
             };
@@ -936,7 +969,11 @@ export function createZombieManager({
                   onHatchBreach?.();
                 }
               }
-            } else if (distPlayerXZ <= attackHitDist && distPlayerY < 1.9) {
+            } else if (
+              distPlayerXZ <= attackHitDist &&
+              distPlayerY < 1.9 &&
+              canReachPlayerDirectly
+            ) {
               audio.playZombieAttack();
               applyPlayerMeleeDamage(z.type.damage, z.pos);
             }

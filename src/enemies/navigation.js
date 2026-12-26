@@ -106,7 +106,7 @@ const NODES = {
   k_door_w_in: { x: -3.2, y: 0.22, z: 0, layer: 'karakol' },
   k_door_n_out: { x: 0.6, y: 0.22, z: -7.2, layer: 'karakol' },
   k_door_n_in: { x: 0.6, y: 0.22, z: -3.2, layer: 'karakol' },
-  k_win_e_out: { x: 6.2, y: 0.22, z: -1.75, layer: 'karakol' },
+  k_win_e_out: { x: 6.2, y: 0.22, z: -1.62, layer: 'karakol' },
   k_win_e_in: { x: 3.8, y: 0.22, z: -3.45, layer: 'karakol' },
   k_win_s_out: { x: 1.85, y: 0.22, z: 6.2, layer: 'karakol' },
   k_win_s_in: { x: 1.85, y: 0.22, z: 3.8, layer: 'karakol' },
