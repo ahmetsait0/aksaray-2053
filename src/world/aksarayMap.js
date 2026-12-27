@@ -62,7 +62,11 @@ export function createAksarayMap(scene, gameState, { maxAnisotropy = 8 } = {}) {
   const secretHatch = buildSecretHatch(scene, materials, colliders, gameState);
   const barricades = buildBarricades(scene, materials, gameState, { maxAnisotropy });
   const supplyStations = buildSupplyStations(scene, materials, colliders, gameState);
-  buildBoundaries(scene, materials, colliders);
+  const boundariesGroup = new THREE.Group();
+  boundariesGroup.name = 'boundaries_static';
+  scene.add(boundariesGroup);
+  buildBoundaries(boundariesGroup, materials, colliders);
+  batchStaticGroup(boundariesGroup);
 
   function groundHeightAt(x, z, currentY = 0) {
     const karakolY = karakol.getGroundHeight(x, z, currentY);

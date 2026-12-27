@@ -1,6 +1,6 @@
 # Aksaray 2053: Son Karakol — Oyun Geliştirme Planı (GDD & Yol Haritası)
 
-> **Durum:** Güncellendi — v2.3 (Faz 1, 2, 2.6 ve 3 Tamamlandı / **Faz 4 Başlıyor!**)  
+> **Durum:** Güncellendi — v2.4 (Faz 1, 2, 2.6, 3 ve **Faz 4 Tamamlandı!** / **Faz 5 Co-op Başlıyor**)  
 > **Gerçek Konum:** `38.3685132, 34.0297531` — Aksaray Merkez, **Atatürk Bulvarı & Bediüzzaman Caddesi Kavşağı**  
 > **Geliştirme Yöntemi:** Google Antigravity ile Vibe Coding (Kod bilgisi gerektirmeyen, yapay zeka destekli iteratif geliştirme)  
 > **Görsel Tarz:** Stilize / Düşük-Orta Poligon Gerçekçilik (PBR dokular, seçici Bloom, 60 FPS kilitli)  
@@ -64,12 +64,12 @@ Her karakter **4 slot** (`[1]` Ana Silah, `[2]` Tabanca, `[3]` Komando Bıçağ�
 ### Faz 3: Büyük Görsel Kalite Yükseltmesi ve Aksaray 2053 Atmosferi *(TAMAMLANDI!)*
 * [x] `ACESFilmic`, 2053 gökyüzü, **Hasan Dağı**, seçici `Bloom`, grafik ayarları, PBR dokular, birebir altgeçit/binalar, askeri karakol, terk edilmiş araçlar, detaylı silah/karakter/zombi görselleri, ortam sesleri, Türkçe telsiz ve 60 FPS final denetimi.
 
-### Faz 4: Taktik Derinlik, Savunma Mekaniği, Yetenekler & Boss *(AKTİF FAZ — `faz4_antigravity_promptlari.md`)*
+### Faz 4: Taktik Derinlik, Savunma Mekaniği, Yetenekler & Boss *(TAMAMLANDI!)*
 * [x] **4.1:** Karakol kapı/pencere barikatlarını ve **gizli altgeçit bakım kapağı kilidini** inşa/tamir etme mekaniği (zombilerin barikatları kırması + `[F]` basılı tutarak tamir).
 * [x] **4.2:** 5 Uzman Çavuş'un sınıf pasifleri ve `[Q]` aktif taktik yetenekleri (otomatik nöbetçi taret, taktik işaret fişeği, termal tarama, şok darbesi, taarruz dopingi).
 * [x] **4.3:** Karakol **Cephanelik Marketi** (puan harcayarak silah yükseltme, ağır zırh/bomba alma ve 2 yeni özel ağır silah açma: **MGL-40 Bomba Atar** & **Bora-12 Ağır Sniper**).
 * [x] **4.4:** Her 5. Dalgada **Yoğun Kıyamet Sisi + Bölge Lideri Boss ("Aksaray Golyatı")** savaşı ve **Altgeçit İçi Riskli İkmal Sandığı** etkinliği.
-* [ ] **4.5:** Faz 4 dengeleme, `gameState` Co-op uyumluluk denetimi ve 60 FPS final kilidi.
+* [x] **4.5:** Faz 4 dengeleme, `gameState` Co-op uyumluluk denetimi ve 60 FPS final kilidi.
 
 ### Faz 5: 5 Kişilik Çok Oyunculu Co-op Modu (1–2 Hafta)
 * [ ] **"Arkadaşlarla Oyna (2–5 Kişilik Oda Kur / Oda Koduyla Katıl)"** lobisi ve her oyuncunun farklı Uzman Çavuş seçebilmesi.

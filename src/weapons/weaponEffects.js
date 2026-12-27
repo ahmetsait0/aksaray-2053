@@ -16,6 +16,8 @@ export function createWeaponEffects(scene, world = null) {
 
   const upAxis = new THREE.Vector3(0, 1, 0);
   const zAxis = new THREE.Vector3(0, 0, 1);
+  const tmpSmokePos = new THREE.Vector3();
+  const tmpSmokeVel = new THREE.Vector3();
 
   // 1. Sabit Mermi İzi (Tracer) Havuzu
   const tracerUnitGeo = new THREE.CylinderGeometry(0.0085, 0.0085, 1, 5);
@@ -461,17 +463,19 @@ export function createWeaponEffects(scene, world = null) {
   }
 
   function spawnSupplyDropSmoke(point) {
+    tmpSmokePos.set(
+      point.x + (Math.random() - 0.5) * 0.25,
+      point.y + 0.5,
+      point.z + (Math.random() - 0.5) * 0.25
+    );
+    tmpSmokeVel.set(
+      (Math.random() - 0.5) * 0.35,
+      1.55 + Math.random() * 0.8,
+      (Math.random() - 0.5) * 0.35
+    );
     spawnParticle({
-      pos: new THREE.Vector3(
-        point.x + (Math.random() - 0.5) * 0.25,
-        point.y + 0.5,
-        point.z + (Math.random() - 0.5) * 0.25
-      ),
-      vel: new THREE.Vector3(
-        (Math.random() - 0.5) * 0.35,
-        1.55 + Math.random() * 0.8,
-        (Math.random() - 0.5) * 0.35
-      ),
+      pos: tmpSmokePos,
+      vel: tmpSmokeVel,
       color: Math.random() > 0.45 ? 0x4cff8a : 0xf5ca52,
       gravity: -0.6,
       baseScale: 2.3,

@@ -2,7 +2,11 @@ import * as THREE from 'three';
 import './ui/hud.css';
 import './ui/characterSelect.css';
 import './ui/armoryShop.css';
-import { createGameState } from './core/gameState.js';
+import {
+  createGameState,
+  syncCoopState,
+  serializeCoopSnapshot,
+} from './core/gameState.js';
 import { createEngine } from './core/engine.js';
 import { loadSavedQuality } from './core/atmosphere.js';
 import { createAksarayMap } from './world/aksarayMap.js';
@@ -44,6 +48,7 @@ let lowAmmoNotifiedSlot = '';
 let repairScoreAccum = 0;
 let repairFxTimer = 0;
 let bossSlowMoTimer = 0;
+let armoryResumeTimer = null;
 
 const listenerPos = new THREE.Vector3();
 const listenerForward = new THREE.Vector3();
@@ -426,7 +431,9 @@ armoryShop = createArmoryShop({
   soundManager,
   onCloseAndResume: () => {
     fpsController.lock();
-    setTimeout(() => {
+    if (armoryResumeTimer) clearTimeout(armoryResumeTimer);
+    armoryResumeTimer = setTimeout(() => {
+      armoryResumeTimer = null;
       if (
         gameState.phase === 'playing' &&
         !gameState.isLocked &&
@@ -444,6 +451,10 @@ function returnToCharacterSelect() {
   if (document.pointerLockElement) {
     document.exitPointerLock?.();
   }
+  if (armoryResumeTimer) {
+    clearTimeout(armoryResumeTimer);
+    armoryResumeTimer = null;
+  }
   soundPanel.close();
   armoryShop.close({ resumePointer: false });
   ambientManager.setActive(false);
@@ -453,12 +464,20 @@ function returnToCharacterSelect() {
   underpassSupplyDrop.reset();
   lootDrops.clear();
   weaponSystem.resetAllEffects();
+  weaponSystem.selectCharacter(selectedCharIndex);
   abilityManager.reset();
   world.resetWorld?.();
+  engine.resetAtmosphere?.();
   gameState.player.doubleBuffTimer = 0;
   bossSlowMoTimer = 0;
+  gameState.stats.kills = 0;
+  gameState.stats.headshots = 0;
+  gameState.stats.score = 0;
+  gameState.stats.grenadeMultiKills = 0;
   gameState.ui.killFeed.length = 0;
   gameState.ui.damageFlash = 0;
+  gameState.ui.shockFlash = 0;
+  gameState.ui.abilityOverlay = null;
   gameState.ui.damageIndicators.length = 0;
   gameState.ui.hitmarker = null;
   gameState.ui.headshotBanner = null;
@@ -468,6 +487,7 @@ function returnToCharacterSelect() {
   repairFxTimer = 0;
   gameState.phase = 'menu';
   gameState.isLocked = false;
+  syncCoopState(gameState);
   hud?.hideGameOver();
   hud?.setMenuMode(true);
   charSelect?.setVisible(true);
@@ -493,6 +513,10 @@ function startMatch(charIndex) {
       .catch(() => {});
   }
 
+  if (armoryResumeTimer) {
+    clearTimeout(armoryResumeTimer);
+    armoryResumeTimer = null;
+  }
   soundPanel.close();
   armoryShop.close({ resumePointer: false });
   zombieManager.clear();
@@ -504,6 +528,7 @@ function startMatch(charIndex) {
   abilityManager.reset();
   fpsController.resetToSpawn();
   world.resetWorld?.();
+  engine.resetAtmosphere?.();
   gameState.player.doubleBuffTimer = 0;
   bossSlowMoTimer = 0;
 
@@ -526,6 +551,7 @@ function startMatch(charIndex) {
 
   gameState.phase = 'playing';
   waveManager.startMatch();
+  syncCoopState(gameState);
 
   charSelect.setVisible(false);
   hud.hideGameOver();
@@ -547,6 +573,7 @@ hud = createHud({
     underpassSupplyDrop.reset();
     bossSlowMoTimer = 0;
     waveManager.jumpToWave(5);
+    syncCoopState(gameState);
     fpsController.lock();
   },
   onVolumeChange: setMasterVolume,
@@ -602,7 +629,10 @@ let lastTime = performance.now();
 let menuOrbitAngle = 0.7;
 
 function animate(now) {
-  requestAnimationFrame(animate);
+  // Faz 5 Co-op ağ senkronizasyon katmanı & denetim için salt-okunur JSON snapshot erişimi
+window.__getCoopSnapshot = () => serializeCoopSnapshot(gameState);
+
+requestAnimationFrame(animate);
   const dt = Math.max(0.001, (now - lastTime) / 1000);
   lastTime = now;
 
@@ -688,6 +718,7 @@ function animate(now) {
 
     navigation.updateDebug(gameState.world.hatchOpen);
     world.update?.(simDt);
+    syncCoopState(gameState);
     engine.updateAtmosphere(
       dt,
       gameState.player.position.y,
@@ -712,5 +743,8 @@ function animate(now) {
   gameState.perf.drawCalls = rStats.calls;
   gameState.perf.triangles = rStats.triangles;
 }
+
+// Faz 5 Co-op ağ senkronizasyon katmanı & denetim için salt-okunur JSON snapshot erişimi
+window.__getCoopSnapshot = () => serializeCoopSnapshot(gameState);
 
 requestAnimationFrame(animate);

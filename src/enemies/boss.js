@@ -81,6 +81,8 @@ export function createBossManager({
   let stuckTimer = 0;
   const stuckAnchor = new THREE.Vector3();
   const knockbackVel = new THREE.Vector3();
+  const tmpSparkPos = new THREE.Vector3();
+  const tmpPushDir = new THREE.Vector3();
   let patrolIdx = 0;
   let corePulseTime = 0;
 
@@ -360,10 +362,10 @@ export function createBossManager({
     const sameLevel = Math.abs(pPos.y - pos.y) < 3.8;
     if (distXZ <= 7.0 && sameLevel && !playerJumpedClear) {
       onPlayerDamage?.(32, 0.34, pos, { isMelee: true });
-      const pushDir = new THREE.Vector3(pPos.x - pos.x, 0, pPos.z - pos.z);
-      if (pushDir.lengthSq() < 0.001) pushDir.set(1, 0, 0);
-      pushDir.normalize();
-      fpsController?.applyImpulse?.(pushDir.x * 11.5, 4.2, pushDir.z * 11.5);
+      tmpPushDir.set(pPos.x - pos.x, 0, pPos.z - pos.z);
+      if (tmpPushDir.lengthSq() < 0.001) tmpPushDir.set(1, 0, 0);
+      tmpPushDir.normalize();
+      fpsController?.applyImpulse?.(tmpPushDir.x * 11.5, 4.2, tmpPushDir.z * 11.5);
     }
   }
 
@@ -424,7 +426,8 @@ export function createBossManager({
       stunSparkTimer -= dt;
       if (stunSparkTimer <= 0) {
         stunSparkTimer = 0.25;
-        effects.spawnStunSpark?.(new THREE.Vector3(pos.x, pos.y + 2.8, pos.z));
+        tmpSparkPos.set(pos.x, pos.y + 2.8, pos.z);
+        effects.spawnStunSpark?.(tmpSparkPos);
       }
     }
 
@@ -495,10 +498,10 @@ export function createBossManager({
         } else if (distPlayerXZ <= 3.1 && distPlayerY < 2.5) {
           audio.playZombieAttack?.();
           onPlayerDamage?.(35, 0.32, pos, { isMelee: true });
-          const push = new THREE.Vector3(pPos.x - pos.x, 0, pPos.z - pos.z);
-          if (push.lengthSq() < 0.001) push.set(1, 0, 0);
-          push.normalize();
-          fpsController?.applyImpulse?.(push.x * 13.5, 4.4, push.z * 13.5);
+          tmpPushDir.set(pPos.x - pos.x, 0, pPos.z - pos.z);
+          if (tmpPushDir.lengthSq() < 0.001) tmpPushDir.set(1, 0, 0);
+          tmpPushDir.normalize();
+          fpsController?.applyImpulse?.(tmpPushDir.x * 13.5, 4.4, tmpPushDir.z * 13.5);
         }
       }
     }

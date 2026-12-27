@@ -188,6 +188,10 @@ export function createEngine(container, initialQuality = loadSavedQuality()) {
     atmosphere.update(dt, referenceY, focusPos, bossActive);
   }
 
+  function resetAtmosphere() {
+    atmosphere.reset();
+  }
+
   function precompile() {
     renderer.compile(scene, camera);
   }
@@ -237,6 +241,7 @@ export function createEngine(container, initialQuality = loadSavedQuality()) {
     setQuality,
     getQuality,
     updateAtmosphere,
+    resetAtmosphere,
     precompile,
     render,
     getRenderStats,

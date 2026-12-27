@@ -350,6 +350,10 @@ export function buildSecretHatch(scene, materials, colliders, gameState) {
     const closing = Boolean(gameState.world.hatchOpen);
     gameState.world.hatchOpen = !closing;
 
+    const hs = getHatchState();
+    if (hs) {
+      hs.isOpen = Boolean(gameState.world.hatchOpen);
+    }
     if (closing) {
       const hs = getHatchState();
       if (hs && hs.hp <= 0) {
@@ -379,6 +383,7 @@ export function buildSecretHatch(scene, materials, colliders, gameState) {
     let breachedNow = false;
     if (hs.hp <= 0) {
       gameState.world.hatchOpen = true;
+      hs.isOpen = true;
       hs.breached = true;
       breachedNow = true;
     }
@@ -469,6 +474,7 @@ export function buildSecretHatch(scene, materials, colliders, gameState) {
     if (hs) {
       hs.hp = hs.maxHp;
       hs.stage = 4;
+      hs.isOpen = false;
       hs.underAttack = false;
       hs.breached = false;
     }
@@ -482,6 +488,7 @@ export function buildSecretHatch(scene, materials, colliders, gameState) {
     if (hs) {
       hs.hp = hs.maxHp;
       hs.stage = 4;
+      hs.isOpen = false;
       hs.underAttack = false;
       hs.breached = false;
     }

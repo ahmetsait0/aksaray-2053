@@ -253,6 +253,7 @@ export function createAbilityManager({
       x: place.x,
       y: place.y,
       z: place.z,
+      yaw: place.yaw,
       timer: ab.duration,
       maxTimer: ab.duration,
       kills: 0,
@@ -417,6 +418,7 @@ export function createAbilityManager({
 
     if (gameState.world.activeTurret) {
       gameState.world.activeTurret.timer = Math.max(0, turretState.timer);
+      gameState.world.activeTurret.yaw = turretState.yaw;
       gameState.world.activeTurret.kills = turretState.kills;
     }
 
@@ -589,6 +591,8 @@ export function createAbilityManager({
     gameState.world.thermalScanTimer = 0;
     gameState.world.activeFlare = null;
     gameState.world.activeTurret = null;
+    if (gameState.turrets) gameState.turrets.length = 0;
+    if (gameState.flares) gameState.flares.length = 0;
     gameState.ui.abilityOverlay = null;
     gameState.ui.shockFlash = 0;
     syncCharacterAbilityAndPassives();

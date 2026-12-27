@@ -2151,15 +2151,26 @@ kbd {
   display: none;
 }
 
-.overlay-btn-boss-test {
-  border-color: rgba(255, 92, 68, 0.55);
-  background: rgba(96, 22, 20, 0.52);
-  color: #ffd6ce;
+.overlay-dev-link {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 4px 10px;
+  border: 1px solid rgba(154, 178, 152, 0.16);
+  background: transparent;
+  color: rgba(154, 178, 152, 0.48);
+  font-family: var(--hud-font);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.overlay-btn-boss-test:hover,
-.overlay-btn-boss-test:focus-visible {
-  background: rgba(140, 32, 26, 0.78);
+.overlay-dev-link:hover,
+.overlay-dev-link:focus-visible {
+  color: #ffd6ce;
+  border-color: rgba(255, 92, 68, 0.45);
+  background: rgba(96, 22, 20, 0.28);
 }
 
 @media (prefers-reduced-motion: reduce) {

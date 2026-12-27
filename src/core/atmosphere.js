@@ -621,6 +621,23 @@ export function createAtmosphere(scene, renderer) {
     }
   }
 
+  function reset() {
+    underpassMix = 0;
+    bossMix = 0;
+    skyDome.material.uniforms.uUnderpassMix.value = 0;
+    skyDome.material.uniforms.uBossMix.value = 0;
+    hasanDagi.material.uniforms.uUnderpassMix.value = 0;
+    fog.color.copy(surfaceFogColor);
+    fog.density = 0.0082;
+    scene.background.copy(surfaceFogColor);
+    hemiLight.color.copy(surfaceHemiSky);
+    hemiLight.groundColor.copy(surfaceHemiGround);
+    hemiLight.intensity = 0.58;
+    sunLight.intensity = 1.55;
+    rimLight.intensity = 0.24;
+    scene.environmentIntensity = 0.72;
+  }
+
   function dispose() {
     skyDome.geometry.dispose();
     skyDome.material.dispose();
@@ -641,6 +658,7 @@ export function createAtmosphere(scene, renderer) {
     rimLight,
     setQuality,
     update,
+    reset,
     dispose,
   };
 }

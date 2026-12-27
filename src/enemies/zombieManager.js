@@ -61,6 +61,7 @@ export function createZombieManager({
   const dyingZombies = [];
   const activeList = [];
   const combinedTargets = [];
+  const tmpStunSparkPos = new THREE.Vector3();
   let bossDelegate = null;
   let nextId = 1;
   let frameTick = 0;
@@ -782,13 +783,12 @@ export function createZombieManager({
           z.stunSparkTimer -= dt;
           if (z.stunSparkTimer <= 0) {
             z.stunSparkTimer = 0.26;
-            effects.spawnStunSpark?.(
-              new THREE.Vector3(
-                z.pos.x + (Math.random() - 0.5) * 0.22,
-                z.pos.y + 1.68 * z.type.scale,
-                z.pos.z + (Math.random() - 0.5) * 0.22
-              )
+            tmpStunSparkPos.set(
+              z.pos.x + (Math.random() - 0.5) * 0.22,
+              z.pos.y + 1.68 * z.type.scale,
+              z.pos.z + (Math.random() - 0.5) * 0.22
             );
+            effects.spawnStunSpark?.(tmpStunSparkPos);
           }
         }
         z.attackTimer = Math.max(0, z.attackTimer - dt);

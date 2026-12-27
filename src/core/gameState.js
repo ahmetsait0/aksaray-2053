@@ -7,6 +7,10 @@ export function createGameState() {
     mode: 'solo',
     phase: 'menu',
     isLocked: false,
+    remainingZombies: 10,
+    bossActive: false,
+    bossHp: 0,
+    bossMaxHp: 2200,
     settings: {
       sensitivity: 1.0,
       volume: 0.38,
@@ -169,10 +173,46 @@ export function createGameState() {
         hp: 150,
         maxHp: 150,
         stage: 4,
+        isOpen: false,
         underAttack: false,
         breached: false,
       },
     },
+    activeSupplyDrop: {
+      active: false,
+      x: 0,
+      y: -5.5,
+      z: 3.8,
+      timer: 0,
+      maxTimer: 45,
+    },
+    players: {
+      local: {
+        id: 'local',
+        characterId: 'demir',
+        characterName: 'Uzm. Çvş. Demir',
+        position: { x: -11.5, y: 0, z: 7.5 },
+        yaw: -1.0,
+        pitch: 0,
+        health: 100,
+        armor: 50,
+        maxArmor: 50,
+        score: 0,
+        activeWeaponId: 'mpt76',
+        activeSlot: 'primary',
+        isRepairing: false,
+        flashlightOn: false,
+        ability: {
+          id: 'overdrive',
+          state: 'ready',
+          activeTimer: 0,
+          cooldownTimer: 0,
+          readyRatio: 1,
+        },
+      },
+    },
+    turrets: [],
+    flares: [],
     stats: {
       kills: 0,
       headshots: 0,
@@ -213,5 +253,141 @@ export function createGameState() {
       drawCalls: 0,
       triangles: 0,
     },
+  };
+}
+
+/**
+ * Faz 5 Co-op ağ senkronizasyonu için tüm düz/serileştirilebilir alanları
+ * sıfır bellek ayırmayla (GC dostu) güncel tutar.
+ */
+export function syncCoopState(gs) {
+  const p = gs.player;
+  const b = gs.world.boss;
+  const sd = gs.world.supplyDrop;
+
+  gs.remainingZombies = gs.wave.remaining ?? 0;
+  gs.bossActive = Boolean(b?.active);
+  gs.bossHp = b ? Math.max(0, Math.round(b.hp)) : 0;
+  gs.bossMaxHp = b ? b.maxHp : 2200;
+
+  if (gs.barricades?.hatch) {
+    gs.barricades.hatch.isOpen = Boolean(gs.world.hatchOpen);
+  }
+
+  const asd = gs.activeSupplyDrop;
+  if (asd && sd) {
+    asd.active = Boolean(sd.active);
+    asd.x = Number(sd.x.toFixed(2));
+    asd.y = Number(sd.y.toFixed(2));
+    asd.z = Number(sd.z.toFixed(2));
+    asd.timer = Number(Math.max(0, sd.timer).toFixed(2));
+    asd.maxTimer = sd.maxTimer;
+  }
+
+  const lp = gs.players[p.id] || gs.players.local;
+  if (lp) {
+    lp.id = p.id;
+    lp.characterId = p.characterId;
+    lp.characterName = p.characterName;
+    lp.position.x = Number(p.position.x.toFixed(2));
+    lp.position.y = Number(p.position.y.toFixed(2));
+    lp.position.z = Number(p.position.z.toFixed(2));
+    lp.yaw = Number(p.yaw.toFixed(3));
+    lp.pitch = Number(p.pitch.toFixed(3));
+    lp.health = Math.max(0, Math.round(p.health));
+    lp.armor = Math.max(0, Math.round(p.armor));
+    lp.maxArmor = p.maxArmor || 50;
+    lp.score = gs.stats.score || 0;
+    lp.activeWeaponId = p.weapon.activeId;
+    lp.activeSlot = p.weapon.activeSlot;
+    lp.isRepairing = Boolean(p.isRepairing);
+    lp.flashlightOn = Boolean(p.flashlightOn);
+    lp.ability.id = p.ability.id;
+    lp.ability.state = p.ability.state;
+    lp.ability.activeTimer = Number(p.ability.activeTimer.toFixed(2));
+    lp.ability.cooldownTimer = Number(p.ability.cooldownTimer.toFixed(2));
+    lp.ability.readyRatio = Number(p.ability.readyRatio.toFixed(3));
+  }
+
+  // Aktif taretler ve işaret fişekleri listesi (Faz 5 çok oyunculu çoğul liste formatı)
+  const t = gs.world.activeTurret;
+  if (t && t.active) {
+    if (gs.turrets.length === 0) {
+      gs.turrets.push({
+        id: 'turret_local',
+        ownerId: p.id,
+        x: 0,
+        y: 0,
+        z: 0,
+        yaw: 0,
+        timer: 0,
+        maxTimer: 25,
+        kills: 0,
+      });
+    }
+    const item = gs.turrets[0];
+    item.ownerId = p.id;
+    item.x = Number(t.x.toFixed(2));
+    item.y = Number(t.y.toFixed(2));
+    item.z = Number(t.z.toFixed(2));
+    item.yaw = Number((t.yaw ?? 0).toFixed(3));
+    item.timer = Number(Math.max(0, t.timer).toFixed(2));
+    item.maxTimer = t.maxTimer;
+    item.kills = t.kills || 0;
+  } else if (gs.turrets.length > 0) {
+    gs.turrets.length = 0;
+  }
+
+  const f = gs.world.activeFlare;
+  if (f && f.active) {
+    if (gs.flares.length === 0) {
+      gs.flares.push({
+        id: 'flare_local',
+        ownerId: p.id,
+        x: 0,
+        y: 0,
+        z: 0,
+        radius: 12,
+        timer: 0,
+        maxTimer: 12,
+      });
+    }
+    const item = gs.flares[0];
+    item.ownerId = p.id;
+    item.x = Number(f.x.toFixed(2));
+    item.y = Number(f.y.toFixed(2));
+    item.z = Number(f.z.toFixed(2));
+    item.radius = f.radius || 12;
+    item.timer = Number(Math.max(0, f.timer).toFixed(2));
+    item.maxTimer = f.maxTimer;
+  } else if (gs.flares.length > 0) {
+    gs.flares.length = 0;
+  }
+}
+
+/**
+ * Faz 5 sunucu-istemci aktarımı için tamamen saf JSON-serileştirilebilir durum paketi üretir.
+ */
+export function serializeCoopSnapshot(gs) {
+  syncCoopState(gs);
+  return {
+    mode: gs.mode,
+    phase: gs.phase,
+    wave: {
+      number: gs.wave.number,
+      state: gs.wave.state,
+      totalToSpawn: gs.wave.totalToSpawn,
+      spawned: gs.wave.spawned,
+      remaining: gs.wave.remaining,
+    },
+    remainingZombies: gs.remainingZombies,
+    bossActive: gs.bossActive,
+    bossHp: gs.bossHp,
+    bossMaxHp: gs.bossMaxHp,
+    barricades: gs.barricades,
+    activeSupplyDrop: gs.activeSupplyDrop,
+    players: gs.players,
+    turrets: gs.turrets,
+    flares: gs.flares,
   };
 }
